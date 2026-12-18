@@ -1,0 +1,300 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AsyncSimOptAgent &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="The Surrogate Model: How SMAUG’s Bayesian Optimization Works" href="../surrogate_model.html" />
+    <link rel="prev" title="AsyncSimAgent" href="async_simagent.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">AsyncSimOptAgent</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#what-problem-it-solves">What problem it solves</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#key-concepts">Key concepts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#runtime-dependencies">Runtime dependencies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#starting-a-run">Starting a run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#public-api">Public API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#how-orchestration-works">How orchestration works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#metric-extraction-contract">Metric-extraction contract</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#where-to-extend">Where to extend</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">AsyncSimOptAgent</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/agents/async_simoptagent.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="asyncsimoptagent">
+<h1>AsyncSimOptAgent<a class="headerlink" href="#asyncsimoptagent" title="Link to this heading"></a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> is an <strong>asynchronous batch Bayesian optimizer</strong> for expensive
+simulations. It keeps a fixed pool of scheduler jobs running via an
+<code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> subagent, while continuously learning a surrogate model
+(BoTorch / GPyTorch) from completed results and proposing new candidates.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Earlier versions of SMAUG drove this agent through an LLM (<code class="docutils literal notranslate"><span class="pre">deepagents</span></code>) with a
+prompt-facing tool called <code class="docutils literal notranslate"><span class="pre">start_async_optimization</span></code>. That interface has been
+removed. Optimization runs are now started programmatically via <code class="docutils literal notranslate"><span class="pre">start_run(...)</span></code>
+or through the <a class="reference internal" href="../cli.html"><span class="doc">Command-Line Interface</span></a>.</p>
+</div>
+<section id="what-problem-it-solves">
+<h2>What problem it solves<a class="headerlink" href="#what-problem-it-solves" title="Link to this heading"></a></h2>
+<p>When simulation evaluations are slow and executed on a scheduler, <em>synchronous</em>
+Bayesian optimization wastes resources by waiting for a whole batch to finish
+before proposing new points. <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> instead:</p>
+<ol class="arabic simple">
+<li><p>submits an initial exploration batch (Sobol);</p></li>
+<li><p>watches for completions;</p></li>
+<li><p>updates the surrogate model as each result arrives; and</p></li>
+<li><p>immediately submits replacements to maintain a target concurrency.</p></li>
+</ol>
+<p>It also accounts for <strong>pending evaluations</strong> in the acquisition function to
+reduce redundant proposals.</p>
+</section>
+<section id="key-concepts">
+<h2>Key concepts<a class="headerlink" href="#key-concepts" title="Link to this heading"></a></h2>
+<p><strong>Subagent (<code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code>).</strong> <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> does not know how to run your
+simulator; it delegates all execution to an owned <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code>. A run is
+routed to the correct subagent via its <code class="docutils literal notranslate"><span class="pre">setup_tool_name</span></code>.</p>
+<p><strong>Runs and trials.</strong></p>
+<ul class="simple">
+<li><p>A <strong>run</strong> (<code class="docutils literal notranslate"><span class="pre">OptimizationRun</span></code>) is a full optimization session: one parameter
+space, one objective, one set of limits.</p></li>
+<li><p>A <strong>trial</strong> (<code class="docutils literal notranslate"><span class="pre">TrialRecord</span></code>) is a single parameter suggestion and its
+corresponding scheduler job.</p></li>
+</ul>
+<p>The optimizer maintains an append-only <code class="docutils literal notranslate"><span class="pre">trials</span></code> list, an <code class="docutils literal notranslate"><span class="pre">in_flight</span></code> map of
+<code class="docutils literal notranslate"><span class="pre">job_id</span> <span class="pre">-&gt;</span> <span class="pre">trial_id</span></code>, and <code class="docutils literal notranslate"><span class="pre">best_metric</span></code> / <code class="docutils literal notranslate"><span class="pre">best_params</span></code>.</p>
+<p><strong>Parameter-space codec.</strong> Optimization happens in a normalized unit cube
+<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]^d</span></code>. <code class="docutils literal notranslate"><span class="pre">_SpaceCodec</span></code> encodes/decodes between user parameter dicts and
+normalized vectors and supports <code class="docutils literal notranslate"><span class="pre">real</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, and <code class="docutils literal notranslate"><span class="pre">cat</span></code> dimensions.
+Categoricals are encoded as indices mapped into <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code> and decoded by rounding.</p>
+<p><strong>Bayesian optimization core.</strong> Once enough completed points exist, the agent
+fits a BoTorch <code class="docutils literal notranslate"><span class="pre">SingleTaskGP</span></code> and proposes candidates with the
+<code class="docutils literal notranslate"><span class="pre">qLogNoisyExpectedImprovement</span></code> acquisition function, calling
+<code class="docutils literal notranslate"><span class="pre">set_X_pending(...)</span></code> with in-flight points so pending evaluations are accounted
+for.</p>
+</section>
+<section id="runtime-dependencies">
+<h2>Runtime dependencies<a class="headerlink" href="#runtime-dependencies" title="Link to this heading"></a></h2>
+<p>Importing <code class="docutils literal notranslate"><span class="pre">async_simoptagent</span></code> requires <code class="docutils literal notranslate"><span class="pre">torch</span></code>, <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, and <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code>.</p>
+</section>
+<section id="starting-a-run">
+<h2>Starting a run<a class="headerlink" href="#starting-a-run" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">smaug.toolpack</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_toolpack</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.agents.async_simoptagent</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncSimOptAgent</span>
+
+<span class="n">sim_agent</span> <span class="o">=</span> <span class="n">load_toolpack</span><span class="p">(</span><span class="s2">"my_tools.yaml"</span><span class="p">)</span><span class="o">.</span><span class="n">create_async_simagent</span><span class="p">()</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">AsyncSimOptAgent</span><span class="p">(</span><span class="n">workspace</span><span class="o">=</span><span class="s2">"./workdir_async_opt"</span><span class="p">,</span> <span class="n">sim_agent</span><span class="o">=</span><span class="n">sim_agent</span><span class="p">)</span>
+
+<span class="n">space_json</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">{</span>
+<span class="s2">  "temperature": {"type": "real", "low": 300.0, "high": 1200.0},</span>
+<span class="s2">  "mesh_level":  {"type": "int",  "low": 1, "high": 6}</span>
+<span class="s2">}</span>
+<span class="s2">"""</span>
+
+<span class="n">run</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">start_run</span><span class="p">(</span>
+    <span class="n">setup_tool_name</span><span class="o">=</span><span class="s2">"my_setup"</span><span class="p">,</span>
+    <span class="n">space_json</span><span class="o">=</span><span class="n">space_json</span><span class="p">,</span>
+    <span class="n">goal</span><span class="o">=</span><span class="s2">"max"</span><span class="p">,</span>  <span class="c1"># "max" or "min" (min is negated internally)</span>
+    <span class="n">total_evals</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span>  <span class="c1"># number of SUCCESSFUL evaluations to collect</span>
+    <span class="n">init_batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>  <span class="c1"># initial Sobol batch (&gt;= max(3, d + 1))</span>
+    <span class="n">max_concurrent_jobs</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>  <span class="c1"># target in-flight concurrency</span>
+    <span class="n">run_prefix</span><span class="o">=</span><span class="s2">"async_opt"</span><span class="p">,</span>
+    <span class="n">deck_filename</span><span class="o">=</span><span class="s2">"input.in"</span><span class="p">,</span>
+    <span class="n">sim_output_file</span><span class="o">=</span><span class="s2">"sim.output"</span><span class="p">,</span>
+    <span class="n">postprocess_tool_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># default chosen if omitted</span>
+    <span class="n">tick_seconds</span><span class="o">=</span><span class="mf">15.0</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">start_run</span></code> launches the orchestration loop. If it is called from within a
+running event loop the loop is scheduled as a task; otherwise a background thread
+is started with <code class="docutils literal notranslate"><span class="pre">asyncio.run(...)</span></code>.</p>
+</section>
+<section id="public-api">
+<h2>Public API<a class="headerlink" href="#public-api" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">start_run(...)</span></code> – create an <code class="docutils literal notranslate"><span class="pre">OptimizationRun</span></code> and launch orchestration.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">resume_run(...)</span></code> – resume a saved run, optionally with space changes (see
+<a class="reference internal" href="../resume.html"><span class="doc">Resuming Runs</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">merge_run_specs(...)</span></code> – merge a saved run-spec with an override spec.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status_dict(run)</span></code> – a serializable status snapshot (completed / in-flight
+counts, best metric and params, done / error).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run</span></code> – property returning the current <code class="docutils literal notranslate"><span class="pre">OptimizationRun</span></code> (or <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run_task</span></code> – the orchestration <code class="docutils literal notranslate"><span class="pre">asyncio.Task</span></code> (or <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cancel_all_jobs(...)</span></code> – cancel outstanding jobs for the run.</p></li>
+</ul>
+<p>Helpers on the run/codec include <code class="docutils literal notranslate"><span class="pre">completed_count()</span></code>, <code class="docutils literal notranslate"><span class="pre">in_flight_count()</span></code>, and
+the <code class="docutils literal notranslate"><span class="pre">_SpaceCodec</span></code> methods <code class="docutils literal notranslate"><span class="pre">from_space_json</span></code>, <code class="docutils literal notranslate"><span class="pre">encode_one</span></code>, <code class="docutils literal notranslate"><span class="pre">decode_one</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">bounds01</span></code>.</p>
+<p>See <a class="reference internal" href="../api.html"><span class="doc">API Reference</span></a> for full signatures.</p>
+</section>
+<section id="how-orchestration-works">
+<h2>How orchestration works<a class="headerlink" href="#how-orchestration-works" title="Link to this heading"></a></h2>
+<p>The background loop:</p>
+<ol class="arabic simple">
+<li><p>submits the initial Sobol batch;</p></li>
+<li><p>every <code class="docutils literal notranslate"><span class="pre">tick_seconds</span></code>, collects completions from the subagent;</p></li>
+<li><p>computes available slots up to <code class="docutils literal notranslate"><span class="pre">max_concurrent_jobs</span></code>; and</p></li>
+<li><p>submits replacements – Sobol while there are too few completed points, then
+GP + acquisition proposals afterwards.</p></li>
+</ol>
+<p>The run ends only when <code class="docutils literal notranslate"><span class="pre">completed_count()</span> <span class="pre">&gt;=</span> <span class="pre">total_evals</span></code> <strong>and</strong>
+<code class="docutils literal notranslate"><span class="pre">in_flight_count()</span> <span class="pre">==</span> <span class="pre">0</span></code>.</p>
+</section>
+<section id="metric-extraction-contract">
+<h2>Metric-extraction contract<a class="headerlink" href="#metric-extraction-contract" title="Link to this heading"></a></h2>
+<p>A trial is <strong>successful</strong> only when the scheduler job is <code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code> <strong>and</strong> a
+numeric metric can be obtained. Metric retrieval order:</p>
+<ol class="arabic simple">
+<li><p>use <code class="docutils literal notranslate"><span class="pre">job_info.metric_value</span></code> if the subagent provided it; otherwise</p></li>
+<li><p>call the owning agent’s <code class="docutils literal notranslate"><span class="pre">postprocess_job(job_id)</span></code> and parse
+<code class="docutils literal notranslate"><span class="pre">{&quot;metric&quot;:</span> <span class="pre">&lt;number&gt;}</span></code> or <code class="docutils literal notranslate"><span class="pre">{&quot;result&quot;:</span> <span class="pre">&lt;number&gt;}</span></code>.</p></li>
+</ol>
+<p>If no metric can be obtained, the trial is marked <code class="docutils literal notranslate"><span class="pre">FAILED</span></code> and does <strong>not</strong> count
+toward <code class="docutils literal notranslate"><span class="pre">total_evals</span></code>.</p>
+</section>
+<section id="where-to-extend">
+<h2>Where to extend<a class="headerlink" href="#where-to-extend" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>New simulators / workflows:</strong> extend <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> (add setup / postprocess
+tools), not <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code>.</p></li>
+<li><p><strong>Parameter encoding:</strong> edit <code class="docutils literal notranslate"><span class="pre">_SpaceCodec</span></code> (<code class="docutils literal notranslate"><span class="pre">from_space_json</span></code>, <code class="docutils literal notranslate"><span class="pre">encode_one</span></code>,
+<code class="docutils literal notranslate"><span class="pre">decode_one</span></code>).</p></li>
+<li><p><strong>Launch policy:</strong> edit the orchestration loop (stopping condition, slot
+computation, “not enough data” heuristics).</p></li>
+<li><p><strong>Surrogate / acquisition:</strong> edit the model-fitting and proposal helpers to
+swap the GP or acquisition function, add constraints, or tune restarts/samples.</p></li>
+</ul>
+</section>
+<section id="troubleshooting">
+<h2>Troubleshooting<a class="headerlink" href="#troubleshooting" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>Jobs complete but trials are marked FAILED:</strong> the postprocess tool is not
+returning a parseable numeric metric.</p></li>
+<li><p><strong>Nothing runs:</strong> verify <code class="docutils literal notranslate"><span class="pre">setup_tool_name</span></code> exists in the subagent registry and
+the subagent is configured for your environment.</p></li>
+<li><p><strong>Duplicate / too-similar suggestions:</strong> consider improving pending handling or
+adding explicit duplicate avoidance in the proposal step.</p></li>
+<li><p><strong>Import errors:</strong> ensure <code class="docutils literal notranslate"><span class="pre">torch</span></code>, <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, and <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code> are installed.</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="async_simagent.html" class="btn btn-neutral float-left" title="AsyncSimAgent" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../surrogate_model.html" class="btn btn-neutral float-right" title="The Surrogate Model: How SMAUG’s Bayesian Optimization Works" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

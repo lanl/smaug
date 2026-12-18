@@ -1,0 +1,344 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Software Architecture &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Simulation Tools" href="tools.html" />
+    <link rel="prev" title="Evaluating BO health" href="surrogate_model_diagnostics.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Software Architecture</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#module-organization">Module organization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#core-modules">Core modules</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#agents"><code class="docutils literal notranslate"><span class="pre">agents/</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#tools"><code class="docutils literal notranslate"><span class="pre">tools/</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#orchestrator"><code class="docutils literal notranslate"><span class="pre">orchestrator/</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#reporting"><code class="docutils literal notranslate"><span class="pre">reporting/</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#toolpack-py"><code class="docutils literal notranslate"><span class="pre">toolpack.py</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cli-py"><code class="docutils literal notranslate"><span class="pre">cli.py</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#key-design-patterns">Key design patterns</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#standardized-tool-interface">Standardized tool interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#state-persistence">State persistence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#async-first-design">Async-first design</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#workspace-isolation">Workspace isolation</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#optimization-data-flow">Optimization data flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#entry-points">Entry points</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#cli">CLI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#orchestrator-no-llm">Orchestrator (no LLM)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#dependencies">Dependencies</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Software Architecture</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/architecture.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="software-architecture">
+<h1>Software Architecture<a class="headerlink" href="#software-architecture" title="Link to this heading"></a></h1>
+<p>This page describes the Python module hierarchy and key classes in SMAUG.</p>
+<section id="module-organization">
+<h2>Module organization<a class="headerlink" href="#module-organization" title="Link to this heading"></a></h2>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>src/smaug/
+|-- agents/            # Core asynchronous agent implementations
+|-- tools/             # Simulation tool implementations (code-specific)
+|-- orchestrator/      # Production workflow runners (no LLM)
+|-- reporting/         # Result export (CSV)
+|-- toolpack.py        # Tool configuration loader
+`-- cli.py             # Command-line interface
+</pre></div>
+</div>
+</section>
+<section id="core-modules">
+<h2>Core modules<a class="headerlink" href="#core-modules" title="Link to this heading"></a></h2>
+<section id="agents">
+<h3><code class="docutils literal notranslate"><span class="pre">agents/</span></code><a class="headerlink" href="#agents" title="Link to this heading"></a></h3>
+<p>The production asynchronous agents:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">async_simagent.py</span></code></strong></p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> – manages job submission, background monitoring, and
+post-processing. See <a class="reference internal" href="agents/async_simagent.html"><span class="doc">AsyncSimAgent</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">JobInfo</span></code> – dataclass tracking a single job’s state.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">JobStatus</span></code> – enum for the job lifecycle (PENDING, RUNNING, COMPLETED,
+FAILED, …), with <code class="docutils literal notranslate"><span class="pre">is_failure()</span></code> / <code class="docutils literal notranslate"><span class="pre">is_terminal()</span></code> helpers.</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">async_simoptagent.py</span></code></strong></p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> – orchestrates Bayesian optimization campaigns. See
+<a class="reference internal" href="agents/async_simoptagent.html"><span class="doc">AsyncSimOptAgent</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">OptimizationRun</span></code> – run configuration and trial history.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TrialRecord</span></code> – per-trial state.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_SpaceCodec</span></code> / <code class="docutils literal notranslate"><span class="pre">_Dim</span></code> – bidirectional encoding between simulator params and
+the normalized <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]^d</span></code> space (<code class="docutils literal notranslate"><span class="pre">real</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, <code class="docutils literal notranslate"><span class="pre">cat</span></code>).</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">utils.py</span></code></strong> – shared helpers used for tool validation and introspection
+(e.g. <code class="docutils literal notranslate"><span class="pre">_ensure_decorated</span></code>, <code class="docutils literal notranslate"><span class="pre">_ensure_tool_has_required_args</span></code>,
+<code class="docutils literal notranslate"><span class="pre">_field_list_from_args_schema</span></code>).</p></li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The previously documented <code class="docutils literal notranslate"><span class="pre">agents/deprecated/</span></code> package (the LLM-powered
+<code class="docutils literal notranslate"><span class="pre">SimulationAgentD</span></code> and <code class="docutils literal notranslate"><span class="pre">SimOptimizerAgentD</span></code>) has been removed. There is no
+<code class="docutils literal notranslate"><span class="pre">deepagents</span></code>-based interface in the current codebase.</p>
+</div>
+</section>
+<section id="tools">
+<h3><code class="docutils literal notranslate"><span class="pre">tools/</span></code><a class="headerlink" href="#tools" title="Link to this heading"></a></h3>
+<p>Simulation-specific tool implementations following the standardized interface
+(see <a class="reference internal" href="tool_interface.html"><span class="doc">Tool Interface</span></a>). These are treated as pluggable integrations and are
+not documented in detail here yet; see <a class="reference internal" href="tools.html"><span class="doc">Simulation Tools</span></a>.</p>
+</section>
+<section id="orchestrator">
+<h3><code class="docutils literal notranslate"><span class="pre">orchestrator/</span></code><a class="headerlink" href="#orchestrator" title="Link to this heading"></a></h3>
+<p>Production workflow execution without any LLM overhead:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">optimize_runner.py</span></code></strong> – the main runner.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">main()</span></code> – start a new optimization run from a toolpack + run-spec.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">resume_main()</span></code> – resume an interrupted run with optional space changes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">load_run_spec()</span></code> / <code class="docutils literal notranslate"><span class="pre">prepare_run_directory()</span></code> – helpers for loading specs
+and preparing run directories, plus event logging and status persistence.</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">sbatch_generator.py</span></code></strong> – backend submission helpers.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">load_submit_config()</span></code> – load a <code class="docutils literal notranslate"><span class="pre">submit_opt.yaml</span></code> backend config.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">generate_sbatch_script()</span></code> – render an <code class="docutils literal notranslate"><span class="pre">sbatch</span></code> script for backend runs.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="reporting">
+<h3><code class="docutils literal notranslate"><span class="pre">reporting/</span></code><a class="headerlink" href="#reporting" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">csv_export.py</span></code></strong></p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">export_params_metrics_csv(run_dir,</span> <span class="pre">out_path=None)</span></code> – export trial
+parameters and metrics to CSV.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="toolpack-py">
+<span id="toolpackpy"></span><h3><code class="docutils literal notranslate"><span class="pre">toolpack.py</span></code><a class="headerlink" href="#toolpack-py" title="Link to this heading"></a></h3>
+<p>Configuration-based tool loading (see <a class="reference internal" href="toolpack.html"><span class="doc">Toolpack Configuration</span></a>):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">SimAgentDefaults</span></code> – agent initialization defaults.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ToolpackResolved</span></code> – resolved tools + configuration, with
+<code class="docutils literal notranslate"><span class="pre">create_async_simagent()</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">load_toolpack()</span></code> – parse and validate a toolpack YAML.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_import_ref()</span></code> – resolve <code class="docutils literal notranslate"><span class="pre">module:attr</span></code> or <code class="docutils literal notranslate"><span class="pre">module.attr</span></code> references.</p></li>
+</ul>
+</section>
+<section id="cli-py">
+<span id="clipy"></span><h3><code class="docutils literal notranslate"><span class="pre">cli.py</span></code><a class="headerlink" href="#cli-py" title="Link to this heading"></a></h3>
+<p>The command-line interface (see <a class="reference internal" href="cli.html"><span class="doc">Command-Line Interface</span></a>). Command handlers include
+<code class="docutils literal notranslate"><span class="pre">cmd_submit</span></code>, <code class="docutils literal notranslate"><span class="pre">cmd_submit_backend</span></code>, <code class="docutils literal notranslate"><span class="pre">cmd_resume</span></code>, <code class="docutils literal notranslate"><span class="pre">cmd_resume_backend</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cmd_status</span></code>, <code class="docutils literal notranslate"><span class="pre">cmd_logs</span></code>, <code class="docutils literal notranslate"><span class="pre">cmd_stop</span></code>, and <code class="docutils literal notranslate"><span class="pre">cmd_export_csv</span></code>, wired together by
+<code class="docutils literal notranslate"><span class="pre">build_parser()</span></code> and <code class="docutils literal notranslate"><span class="pre">main()</span></code>.</p>
+</section>
+</section>
+<section id="key-design-patterns">
+<h2>Key design patterns<a class="headerlink" href="#key-design-patterns" title="Link to this heading"></a></h2>
+<section id="standardized-tool-interface">
+<h3>Standardized tool interface<a class="headerlink" href="#standardized-tool-interface" title="Link to this heading"></a></h3>
+<p>All tools are LangChain <code class="docutils literal notranslate"><span class="pre">&#64;tool</span></code> callables following a consistent argument-naming
+contract (<code class="docutils literal notranslate"><span class="pre">PATH_TO_DECK</span></code>/<code class="docutils literal notranslate"><span class="pre">DECK_FILE</span></code> for setup/submit;
+<code class="docutils literal notranslate"><span class="pre">PATH_TO_OUTPUT</span></code>/<code class="docutils literal notranslate"><span class="pre">SIM_OUTPUT_FILE</span></code> (+ <code class="docutils literal notranslate"><span class="pre">job_id</span></code>) for status/postprocess). See
+<a class="reference internal" href="tool_interface.html"><span class="doc">Tool Interface</span></a>.</p>
+</section>
+<section id="state-persistence">
+<h3>State persistence<a class="headerlink" href="#state-persistence" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Job registry</strong> (<code class="docutils literal notranslate"><span class="pre">job_registry.json</span></code>) – all submitted jobs with metadata,
+split into <code class="docutils literal notranslate"><span class="pre">active_jobs</span></code> and <code class="docutils literal notranslate"><span class="pre">completed_jobs</span></code>.</p></li>
+<li><p><strong>Run directory artifacts</strong> – <code class="docutils literal notranslate"><span class="pre">run_spec.json</span></code>, <code class="docutils literal notranslate"><span class="pre">status.json</span></code>, <code class="docutils literal notranslate"><span class="pre">events.log</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">toolpack.resolved.json</span></code> (see <a class="reference internal" href="resume.html"><span class="doc">Resuming Runs</span></a>).</p></li>
+</ul>
+</section>
+<section id="async-first-design">
+<h3>Async-first design<a class="headerlink" href="#async-first-design" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Background monitoring</strong> – <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> runs a monitor task that polls the
+scheduler and triggers post-processing on completion.</p></li>
+<li><p><strong>Orchestration loop</strong> – <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> runs a background loop that
+collects completions, fits the GP surrogate, proposes candidates, and submits
+jobs to maintain concurrency.</p></li>
+</ul>
+</section>
+<section id="workspace-isolation">
+<h3>Workspace isolation<a class="headerlink" href="#workspace-isolation" title="Link to this heading"></a></h3>
+<p>Each agent operates in its own workspace directory, with trial-specific
+subdirectories. Paths are validated to stay within the workspace.</p>
+</section>
+</section>
+<section id="optimization-data-flow">
+<h2>Optimization data flow<a class="headerlink" href="#optimization-data-flow" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p><strong>Toolpack loading:</strong> <code class="docutils literal notranslate"><span class="pre">load_toolpack()</span></code> produces <code class="docutils literal notranslate"><span class="pre">ToolpackResolved</span></code>, whose
+<code class="docutils literal notranslate"><span class="pre">create_async_simagent()</span></code> builds an <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code>.</p></li>
+<li><p><strong>Run start:</strong> <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent.start_run()</span></code> creates an <code class="docutils literal notranslate"><span class="pre">OptimizationRun</span></code> and
+launches the orchestration loop.</p></li>
+<li><p><strong>Job submission:</strong> the loop asks <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent.submit_job()</span></code> to run
+setup/submit tools and register a <code class="docutils literal notranslate"><span class="pre">JobInfo</span></code>.</p></li>
+<li><p><strong>Background monitoring:</strong> the monitor polls status and runs post-processing on
+completion, updating the registry.</p></li>
+<li><p><strong>Completion collection:</strong> completed jobs update <code class="docutils literal notranslate"><span class="pre">TrialRecord</span></code>s and the GP
+training data.</p></li>
+<li><p><strong>Candidate proposal:</strong> the GP is fit and a new candidate is proposed with
+<code class="docutils literal notranslate"><span class="pre">qLogNoisyExpectedImprovement</span></code>, then submitted.</p></li>
+</ol>
+</section>
+<section id="entry-points">
+<h2>Entry points<a class="headerlink" href="#entry-points" title="Link to this heading"></a></h2>
+<section id="cli">
+<h3>CLI<a class="headerlink" href="#cli" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>smaug<span class="w"> </span>submit<span class="w"> </span>--toolpack<span class="w"> </span>tools.yaml<span class="w"> </span>--run-spec<span class="w"> </span>opt.yaml
+smaug<span class="w"> </span>resume<span class="w"> </span>--toolpack<span class="w"> </span>tools.yaml<span class="w"> </span>--run-dir<span class="w"> </span>./run_001
+smaug<span class="w"> </span>status<span class="w"> </span>--run-dir<span class="w"> </span>./run_001
+</pre></div>
+</div>
+</section>
+<section id="orchestrator-no-llm">
+<h3>Orchestrator (no LLM)<a class="headerlink" href="#orchestrator-no-llm" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>smaug.orchestrator.optimize_runner<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--toolpack<span class="w"> </span>tools.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run-spec<span class="w"> </span>opt.yaml
+</pre></div>
+</div>
+</section>
+</section>
+<section id="dependencies">
+<h2>Dependencies<a class="headerlink" href="#dependencies" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>Core:</strong> <code class="docutils literal notranslate"><span class="pre">asyncio</span></code>, <code class="docutils literal notranslate"><span class="pre">dataclasses</span></code>, <code class="docutils literal notranslate"><span class="pre">json</span></code>, <code class="docutils literal notranslate"><span class="pre">yaml</span></code>.</p></li>
+<li><p><strong>Optimization:</strong> <code class="docutils literal notranslate"><span class="pre">torch</span></code>, <code class="docutils literal notranslate"><span class="pre">botorch</span></code>, <code class="docutils literal notranslate"><span class="pre">gpytorch</span></code>.</p></li>
+<li><p><strong>Tools:</strong> <code class="docutils literal notranslate"><span class="pre">langchain</span></code> / <code class="docutils literal notranslate"><span class="pre">langchain-core</span></code> (for the <code class="docutils literal notranslate"><span class="pre">&#64;tool</span></code> decorator).</p></li>
+<li><p><strong>HPC:</strong> SLURM (external, accessed through tools).</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="surrogate_model_diagnostics.html" class="btn btn-neutral float-left" title="Evaluating BO health" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="tools.html" class="btn btn-neutral float-right" title="Simulation Tools" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

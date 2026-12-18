@@ -1,0 +1,283 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AsyncSimAgent &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="AsyncSimOptAgent" href="async_simoptagent.html" />
+    <link rel="prev" title="Setup Failure Handling" href="../setup_failure_handling.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">AsyncSimAgent</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#why-asynchronous">Why asynchronous?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#construction">Construction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#key-concepts">Key concepts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#public-api">Public API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#data-model">Data model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#minimal-programmatic-example">Minimal programmatic example</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#best-practices">Best practices</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">AsyncSimAgent</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/agents/async_simagent.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="asyncsimagent">
+<h1>AsyncSimAgent<a class="headerlink" href="#asyncsimagent" title="Link to this heading"></a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> is a non-blocking orchestration layer for long-running HPC
+simulations managed by SLURM. It submits jobs, monitors their progress in a
+background asyncio task, and post-processes results as they complete – all
+through a programmatic Python API, without blocking the caller.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Earlier, experimental versions of SMAUG exposed an LLM / prompt-driven interface
+for this agent (via the <code class="docutils literal notranslate"><span class="pre">deepagents</span></code> package, with tools such as
+<code class="docutils literal notranslate"><span class="pre">agent_submit_job</span></code> and <code class="docutils literal notranslate"><span class="pre">agent_start_monitor</span></code>). That interface has been removed.
+<code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> is now driven entirely through the async methods documented
+below.</p>
+</div>
+<section id="why-asynchronous">
+<h2>Why asynchronous?<a class="headerlink" href="#why-asynchronous" title="Link to this heading"></a></h2>
+<p>HPC simulations can run for minutes to days. A synchronous agent that blocks
+while waiting for each job would be impractical. <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> instead:</p>
+<ul class="simple">
+<li><p><strong>submits jobs without blocking</strong> and returns immediately;</p></li>
+<li><p>runs a <strong>background monitor</strong> (<code class="docutils literal notranslate"><span class="pre">asyncio</span></code> task) that periodically polls the
+scheduler and triggers post-processing when a job completes;</p></li>
+<li><p>maintains a <strong>persistent registry</strong> (<code class="docutils literal notranslate"><span class="pre">job_registry.json</span></code>) so job state
+survives restarts and can be resumed;</p></li>
+<li><p><strong>isolates all I/O to a workspace directory</strong> so runs are reproducible and
+contained.</p></li>
+</ul>
+</section>
+<section id="construction">
+<h2>Construction<a class="headerlink" href="#construction" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">smaug.agents.async_simagent</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncSimAgent</span>
+
+<span class="n">agent</span> <span class="o">=</span> <span class="n">AsyncSimAgent</span><span class="p">(</span>
+    <span class="n">workspace</span><span class="o">=</span><span class="s2">"./workdir_async_sim"</span><span class="p">,</span>
+    <span class="n">setup_tool</span><span class="o">=</span><span class="n">my_setup_tool</span><span class="p">,</span>
+    <span class="n">submit_tool</span><span class="o">=</span><span class="n">my_submit_tool</span><span class="p">,</span>
+    <span class="n">job_status_tool</span><span class="o">=</span><span class="n">my_status_tool</span><span class="p">,</span>
+    <span class="n">postprocess_tool</span><span class="o">=</span><span class="n">my_postprocess_tool</span><span class="p">,</span>  <span class="c1"># optional</span>
+    <span class="n">poll_interval</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>In practice you usually build the agent from a toolpack instead of passing tools
+directly:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">smaug.toolpack</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_toolpack</span>
+
+<span class="n">agent</span> <span class="o">=</span> <span class="n">load_toolpack</span><span class="p">(</span><span class="s2">"my_tools.yaml"</span><span class="p">)</span><span class="o">.</span><span class="n">create_async_simagent</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The tools must follow the standard argument contract described in
+<a class="reference internal" href="../tool_interface.html"><span class="doc">Tool Interface</span></a>.</p>
+</section>
+<section id="key-concepts">
+<h2>Key concepts<a class="headerlink" href="#key-concepts" title="Link to this heading"></a></h2>
+<p><strong>Workspace isolation.</strong> All run directories and files live within the
+configured <code class="docutils literal notranslate"><span class="pre">workspace</span></code>. Tools receive absolute paths derived from the workspace,
+which prevents accidental writes elsewhere.</p>
+<p><strong>Background monitor.</strong> Started with <code class="docutils literal notranslate"><span class="pre">start_job_monitor()</span></code>; it runs an internal
+coroutine that periodically calls <code class="docutils literal notranslate"><span class="pre">check_job_status()</span></code> and, on completion,
+<code class="docutils literal notranslate"><span class="pre">postprocess_job()</span></code>, moving jobs from the active set to the completed set and
+persisting the registry.</p>
+<p><strong>Persistence and recovery.</strong> A JSON registry
+(<code class="docutils literal notranslate"><span class="pre">&lt;workspace&gt;/job_registry.json</span></code>) records active and completed jobs. The agent
+loads it on startup and updates it on every state change. Use
+<code class="docutils literal notranslate"><span class="pre">reload_registry(path)</span></code> to attach to an existing registry.</p>
+</section>
+<section id="public-api">
+<h2>Public API<a class="headerlink" href="#public-api" title="Link to this heading"></a></h2>
+<p>State inspection (synchronous):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">get_tool_registry()</span></code> – the resolved tool registry for this agent.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">get_job_info(job_id)</span></code> – the <code class="docutils literal notranslate"><span class="pre">JobInfo</span></code> snapshot for a job (no scheduler call).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">list_active_jobs()</span></code> / <code class="docutils literal notranslate"><span class="pre">list_completed_jobs()</span></code> – job-id lists.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">list_setup_failures()</span></code> – failed setup/submit attempts (see
+<a class="reference internal" href="../setup_failure_handling.html"><span class="doc">Setup Failure Handling</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">reload_registry(path)</span></code> – load a registry from disk.</p></li>
+</ul>
+<p>Job lifecycle (async):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">setup_job(...)</span></code> – prepare a run directory and write the input deck.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">submit_job(...)</span></code> – set up and submit a job; returns a <code class="docutils literal notranslate"><span class="pre">job_id</span></code>. Setup/submit
+failures are recorded in the registry before the exception is re-raised.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">check_job_status(job_id)</span></code> – query the scheduler for a job’s state.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">postprocess_job(job_id)</span></code> – run the postprocess tool for a completed job.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">submit_batch_jobs(...)</span></code> – submit several jobs with a concurrency limit.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">wait_for_jobs(...)</span></code> – await completion of a set of jobs.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">start_job_monitor()</span></code> / <code class="docutils literal notranslate"><span class="pre">stop_job_monitor()</span></code> – control the background monitor.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cancel_job(job_id)</span></code> – cancel a job (uses the cancel tool if provided, else a
+built-in SLURM <code class="docutils literal notranslate"><span class="pre">scancel</span></code> fallback, else local bookkeeping).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cleanup()</span></code> – stop the monitor and release resources.</p></li>
+</ul>
+<p>See <a class="reference internal" href="../api.html"><span class="doc">API Reference</span></a> for full signatures and docstrings.</p>
+</section>
+<section id="data-model">
+<h2>Data model<a class="headerlink" href="#data-model" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">JobInfo</span></code> – dataclass tracking a single job’s state (parameters, paths,
+status, timestamps, metric, error message).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">JobStatus</span></code> – enum for the job lifecycle (e.g. <code class="docutils literal notranslate"><span class="pre">PENDING</span></code>, <code class="docutils literal notranslate"><span class="pre">RUNNING</span></code>,
+<code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code>, <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>), with <code class="docutils literal notranslate"><span class="pre">is_failure()</span></code> and <code class="docutils literal notranslate"><span class="pre">is_terminal()</span></code> helpers.</p></li>
+</ul>
+</section>
+<section id="minimal-programmatic-example">
+<h2>Minimal programmatic example<a class="headerlink" href="#minimal-programmatic-example" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.toolpack</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_toolpack</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">agent</span> <span class="o">=</span> <span class="n">load_toolpack</span><span class="p">(</span><span class="s2">"my_tools.yaml"</span><span class="p">)</span><span class="o">.</span><span class="n">create_async_simagent</span><span class="p">()</span>
+
+    <span class="n">job_id</span> <span class="o">=</span> <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">submit_job</span><span class="p">(</span>
+        <span class="n">setup_tool_name</span><span class="o">=</span><span class="s2">"setup_deck"</span><span class="p">,</span>
+        <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"param1"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"param2"</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span>
+        <span class="n">run_dir</span><span class="o">=</span><span class="s2">"trial_0000"</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">start_job_monitor</span><span class="p">()</span>
+
+    <span class="c1"># ... let the monitor poll; check status when convenient ...</span>
+    <span class="k">while</span> <span class="n">agent</span><span class="o">.</span><span class="n">get_job_info</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">is_terminal</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">agent</span><span class="o">.</span><span class="n">poll_interval</span><span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="n">agent</span><span class="o">.</span><span class="n">get_job_info</span><span class="p">(</span><span class="n">job_id</span><span class="p">))</span>
+    <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
+
+
+<span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
+<section id="best-practices">
+<h2>Best practices<a class="headerlink" href="#best-practices" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Keep tools small, idempotent, and quick to return.</p></li>
+<li><p>Use absolute paths within the workspace; the agent enforces containment.</p></li>
+<li><p>Choose a reasonable <code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> (e.g. 5-60 s) based on job duration and
+cluster load.</p></li>
+<li><p>For large sweeps, use <code class="docutils literal notranslate"><span class="pre">submit_batch_jobs(...)</span></code> to enforce a concurrency limit,
+or rely on <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> to manage concurrency for you.</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../setup_failure_handling.html" class="btn btn-neutral float-left" title="Setup Failure Handling" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="async_simoptagent.html" class="btn btn-neutral float-right" title="AsyncSimOptAgent" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

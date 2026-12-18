@@ -1,0 +1,398 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>smaug.orchestrator.sbatch_generator &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">smaug.orchestrator.sbatch_generator</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for smaug.orchestrator.sbatch_generator</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""SLURM sbatch script generation for SMAUG optimization backend submission.</span>
+
+<span class="sd">This module provides functionality to:</span>
+<span class="sd">1. Load and validate submit_opt.yaml configuration files</span>
+<span class="sd">2. Generate sbatch scripts that launch the SMAUG optimization runner</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">yaml</span>
+
+
+<div class="viewcode-block" id="load_submit_config">
+<a class="viewcode-back" href="../../../api.html#smaug.orchestrator.sbatch_generator.load_submit_config">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_submit_config</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Load and validate submit_opt.yaml.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        path: Path to submit_opt.yaml</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Validated configuration dict</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        FileNotFoundError: If the file doesn't exist</span>
+<span class="sd">        ValueError: If the YAML is invalid or missing required fields</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"submit_opt.yaml not found: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"submit_opt.yaml must be a mapping at the top level"</span><span class="p">)</span>
+
+    <span class="c1"># Check version</span>
+    <span class="n">version</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">version</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported submit_opt.yaml version: </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Validate required fields</span>
+    <span class="n">required_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"partition"</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">required_fields</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">field</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">config</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Required field '</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2">' missing from submit_opt.yaml"</span><span class="p">)</span>
+
+    <span class="c1"># Validate time format (basic check)</span>
+    <span class="n">time_val</span> <span class="o">=</span> <span class="n">config</span><span class="p">[</span><span class="s2">"time"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">time_val</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'time' must be a string (e.g., '72:00:00')"</span><span class="p">)</span>
+
+    <span class="c1"># Set defaults for optional fields</span>
+    <span class="n">defaults</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"nodes"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"ntasks_per_node"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"cpus_per_task"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"job_name"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>  <span class="c1"># Will be auto-generated from run_prefix</span>
+        <span class="s2">"signal"</span><span class="p">:</span> <span class="s2">"SIGUSR1@60"</span><span class="p">,</span>
+        <span class="s2">"output_pattern"</span><span class="p">:</span> <span class="s2">"orchestrator_%j.out"</span><span class="p">,</span>
+        <span class="s2">"error_pattern"</span><span class="p">:</span> <span class="s2">"orchestrator_%j.err"</span><span class="p">,</span>
+        <span class="s2">"python_executable"</span><span class="p">:</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
+        <span class="s2">"conda_env"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"module_loads"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"env_vars"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"PYTHONUNBUFFERED"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">},</span>
+        <span class="s2">"account"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"reservation"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"qos"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"constraint"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"mail_type"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"mail_user"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+    <span class="c1"># Merge defaults with provided config</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">default_val</span> <span class="ow">in</span> <span class="n">defaults</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">config</span><span class="p">:</span>
+            <span class="n">config</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_val</span>
+
+    <span class="c1"># Validate types</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">],</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">config</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'nodes' must be a positive integer"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"ntasks_per_node"</span><span class="p">],</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">config</span><span class="p">[</span><span class="s2">"ntasks_per_node"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'ntasks_per_node' must be a positive integer"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"cpus_per_task"</span><span class="p">],</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">config</span><span class="p">[</span><span class="s2">"cpus_per_task"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'cpus_per_task' must be a positive integer"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"module_loads"</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'module_loads' must be a list"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"env_vars"</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'env_vars' must be a dictionary"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">config</span><span class="p">[</span><span class="s2">"conda_env"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"conda_env"</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'conda_env' must be a string or null"</span><span class="p">)</span>
+    <span class="n">py_exec</span> <span class="o">=</span> <span class="n">config</span><span class="p">[</span><span class="s2">"python_executable"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">py_exec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">py_exec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'python_executable' must be a string or null"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">config</span></div>
+
+
+
+<div class="viewcode-block" id="generate_sbatch_script">
+<a class="viewcode-back" href="../../../api.html#smaug.orchestrator.sbatch_generator.generate_sbatch_script">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generate_sbatch_script</span><span class="p">(</span>
+    <span class="n">toolpack_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">run_spec_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">submit_config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">run_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">tick_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">15.0</span><span class="p">,</span>
+    <span class="n">run_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"async_opt"</span><span class="p">,</span>
+    <span class="n">resume</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">space_change_policy</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Generate sbatch script content from submit_opt.yaml config.</span>
+
+<span class="sd">    The generated script launches the orchestrator on the SLURM backend via</span>
+<span class="sd">    ``python -m smaug.orchestrator.optimize_runner``. Two invocation modes are</span>
+<span class="sd">    supported and selected by the ``resume`` flag:</span>
+
+<span class="sd">    - Start (resume=False): launches a brand-new optimization run. Requires</span>
+<span class="sd">      ``run_spec_path``.</span>
+<span class="sd">    - Resume (resume=True): re-attaches to the existing run in ``run_dir`` by</span>
+<span class="sd">      passing the top-level ``--resume`` dispatch flag (see</span>
+<span class="sd">      ``optimize_runner._dispatch``), which routes the compute-node process to</span>
+<span class="sd">      ``resume_main`` instead of ``main``. ``run_spec_path`` is optional here and</span>
+<span class="sd">      is only emitted when the user supplies an override spec; without it,</span>
+<span class="sd">      ``resume_main`` loads the saved ``run_spec.json`` from ``run_dir``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        toolpack_path: Absolute path to toolpack YAML</span>
+<span class="sd">        run_spec_path: Absolute path to run-spec YAML. May be None only when</span>
+<span class="sd">            resume=True and no override spec was supplied.</span>
+<span class="sd">        submit_config: Dict from load_submit_config()</span>
+<span class="sd">        run_dir: Directory where script will run (for output/error paths)</span>
+<span class="sd">        tick_seconds: Status write interval (from run_spec)</span>
+<span class="sd">        run_prefix: Run prefix for auto-generating job name</span>
+<span class="sd">        resume: If True, emit a resume invocation (adds the ``--resume`` dispatch</span>
+<span class="sd">            flag and any space-change policy flags). Defaults to False (fresh run).</span>
+<span class="sd">        space_change_policy: Optional dict with keys ``allow_additions`` (bool),</span>
+<span class="sd">            ``allow_removals`` (bool), and ``new_param_default`` (float). Only</span>
+<span class="sd">            consulted when resume=True; these are forwarded to ``resume_main`` so</span>
+<span class="sd">            the compute-node process applies the same parameter-space policy the</span>
+<span class="sd">            user selected on the frontend.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        String content of the sbatch script</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If run_spec_path is None while resume is False (a fresh run</span>
+<span class="sd">            always needs a run-spec).</span>
+<span class="sd">    """</span>
+    <span class="c1"># A fresh run cannot proceed without a run-spec; fail early with a clear</span>
+    <span class="c1"># message rather than emitting a broken sbatch command line.</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">resume</span> <span class="ow">and</span> <span class="n">run_spec_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"run_spec_path is required when resume=False"</span><span class="p">)</span>
+    <span class="c1"># Build SBATCH directives</span>
+    <span class="n">sbatch_lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"#!/bin/bash"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"#SBATCH --partition=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'partition'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"#SBATCH --time=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"#SBATCH --nodes=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'nodes'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"#SBATCH --ntasks-per-node=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'ntasks_per_node'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"#SBATCH --cpus-per-task=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'cpus_per_task'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">]</span>
+
+    <span class="c1"># Job name - use provided or auto-generate</span>
+    <span class="n">job_name</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_name"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"smaug-opt-</span><span class="si">{</span><span class="n">run_prefix</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --job-name=</span><span class="si">{</span><span class="n">job_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Optional SLURM directives</span>
+    <span class="k">if</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"account"</span><span class="p">):</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --account=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'account'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reservation"</span><span class="p">):</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --reservation=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'reservation'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"qos"</span><span class="p">):</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --qos=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'qos'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"constraint"</span><span class="p">):</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --constraint=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'constraint'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Output/error paths</span>
+    <span class="n">output_pattern</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output_pattern"</span><span class="p">,</span> <span class="s2">"orchestrator_%j.out"</span><span class="p">)</span>
+    <span class="n">error_pattern</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error_pattern"</span><span class="p">,</span> <span class="s2">"orchestrator_%j.err"</span><span class="p">)</span>
+    <span class="n">output_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="n">output_pattern</span><span class="p">)</span>
+    <span class="n">error_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="n">error_pattern</span><span class="p">)</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --output=</span><span class="si">{</span><span class="n">output_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --error=</span><span class="si">{</span><span class="n">error_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Signal for graceful shutdown</span>
+    <span class="n">signal</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"signal"</span><span class="p">,</span> <span class="s2">"SIGUSR1@60"</span><span class="p">)</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --signal=</span><span class="si">{</span><span class="n">signal</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Email notifications</span>
+    <span class="k">if</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mail_type"</span><span class="p">):</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --mail-type=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'mail_type'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mail_user"</span><span class="p">):</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"#SBATCH --mail-user=</span><span class="si">{</span><span class="n">submit_config</span><span class="p">[</span><span class="s1">'mail_user'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>  <span class="c1"># Blank line</span>
+
+    <span class="c1"># Module loads</span>
+    <span class="n">module_loads</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"module_loads"</span><span class="p">,</span> <span class="p">[])</span>
+    <span class="k">if</span> <span class="n">module_loads</span><span class="p">:</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"# Module loads"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">module</span> <span class="ow">in</span> <span class="n">module_loads</span><span class="p">:</span>
+            <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"module load </span><span class="si">{</span><span class="n">module</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="c1"># Conda activation</span>
+    <span class="n">conda_env</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conda_env"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">conda_env</span><span class="p">:</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"# Conda environment activation"</span><span class="p">)</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"conda activate </span><span class="si">{</span><span class="n">conda_env</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="c1"># Environment variables</span>
+    <span class="n">env_vars</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env_vars"</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="k">if</span> <span class="n">env_vars</span><span class="p">:</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"# Environment variables"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">env_vars</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"export </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="c1"># Change to run directory</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="c1"># Run the optimizer</span>
+    <span class="n">python_executable</span> <span class="o">=</span> <span class="n">submit_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"python_executable"</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">)</span>
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">python_executable</span><span class="si">}</span><span class="s2"> -m smaug.orchestrator.optimize_runner </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">resume</span><span class="p">:</span>
+        <span class="c1"># Top-level dispatch flag: routes the compute-node process to</span>
+        <span class="c1"># resume_main() (see optimize_runner._dispatch). Without this flag the</span>
+        <span class="c1"># module always starts a brand-new run.</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"    --resume </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --toolpack </span><span class="si">{</span><span class="n">toolpack_path</span><span class="si">}</span><span class="s2"> </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">resume</span><span class="p">:</span>
+        <span class="c1"># For resume, the run directory is the source of truth: resume_main loads</span>
+        <span class="c1"># the saved run_spec.json from here and reconstructs prior trial state.</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --run-dir </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2"> </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="c1"># An override run-spec is optional on resume. Only emit --run-spec when</span>
+        <span class="c1"># the user actually supplied one; otherwise resume_main uses the saved</span>
+        <span class="c1"># base spec in run_dir.</span>
+        <span class="k">if</span> <span class="n">run_spec_path</span><span class="p">:</span>
+            <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --run-spec </span><span class="si">{</span><span class="n">run_spec_path</span><span class="si">}</span><span class="s2"> </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="c1"># Forward the parameter-space change policy the user chose on the</span>
+        <span class="c1"># frontend so the backend applies identical rules when merging any</span>
+        <span class="c1"># override spec. These flags are consumed by resume_main's argparse.</span>
+        <span class="n">policy</span> <span class="o">=</span> <span class="n">space_change_policy</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">policy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"allow_additions"</span><span class="p">):</span>
+            <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"    --allow-space-additions </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">policy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"allow_removals"</span><span class="p">):</span>
+            <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"    --allow-space-removals </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+        <span class="c1"># new_param_default has a sensible default in resume_main; only emit it</span>
+        <span class="c1"># when explicitly provided to keep the generated script minimal.</span>
+        <span class="k">if</span> <span class="n">policy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"new_param_default"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">new_default</span> <span class="o">=</span> <span class="n">policy</span><span class="p">[</span><span class="s2">"new_param_default"</span><span class="p">]</span>
+            <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --new-param-default </span><span class="si">{</span><span class="n">new_default</span><span class="si">}</span><span class="s2"> </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="c1"># Status cadence is the final (no trailing backslash) argument.</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --status-interval </span><span class="si">{</span><span class="n">tick_seconds</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># Fresh-run invocation (unchanged behavior): main() creates/uses the</span>
+        <span class="c1"># pre-created run directory and starts optimization from scratch.</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --run-spec </span><span class="si">{</span><span class="n">run_spec_path</span><span class="si">}</span><span class="s2"> </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --run-dir </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2"> </span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">sbatch_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    --status-interval </span><span class="si">{</span><span class="n">tick_seconds</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">sbatch_lines</span><span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

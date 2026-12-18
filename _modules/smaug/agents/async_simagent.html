@@ -1,0 +1,1669 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>smaug.agents.async_simagent &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">smaug.agents.async_simagent</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for smaug.agents.async_simagent</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Asynchronous simulation agent.</span>
+
+<span class="sd">This module defines an AsyncSimAgent class for submitting and monitoring</span>
+<span class="sd">long-running simulations on HPC systems via SLURM. Simulations are</span>
+<span class="sd">post-processed as they complete.</span>
+
+<span class="sd">Unlike the synchronous SimulationAgentD class, this agent operates</span>
+<span class="sd">asynchronously: it can submit multiple jobs without waiting for each to</span>
+<span class="sd">complete, monitor status in parallel, and process results as they become</span>
+<span class="sd">available.</span>
+
+<span class="sd">Design goals:</span>
+<span class="sd">- Submit multiple simulation jobs without blocking</span>
+<span class="sd">- Monitor job status efficiently without polling each job sequentially</span>
+<span class="sd">- Process results as soon as jobs complete</span>
+<span class="sd">- Support batch submission and monitoring for large parameter sweeps</span>
+<span class="sd">- Maintain a persistent job registry to track all submitted jobs</span>
+
+<span class="sd">Typical workflow:</span>
+<span class="sd">1) Set up and submit multiple jobs asynchronously</span>
+<span class="sd">2) Monitor job status in the background</span>
+<span class="sd">3) Process results as jobs complete</span>
+<span class="sd">4) Provide status updates and final results to the user</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+
+<span class="c1"># Using modern type hints (Python 3.10+)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
+
+<span class="c1"># Import shared validation utilities</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.agents.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_ensure_tool_has_required_args</span><span class="p">,</span>
+    <span class="n">_ensure_decorated</span><span class="p">,</span>
+    <span class="n">_field_list_from_args_schema</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="JobStatus">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.JobStatus">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">JobStatus</span><span class="p">(</span><span class="n">Enum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Enum representing possible job statuses."""</span>
+
+    <span class="n">PENDING</span> <span class="o">=</span> <span class="s2">"PENDING"</span>  <span class="c1"># Job is queued but not yet running</span>
+    <span class="n">RUNNING</span> <span class="o">=</span> <span class="s2">"RUNNING"</span>  <span class="c1"># Job is currently running</span>
+    <span class="n">COMPLETED</span> <span class="o">=</span> <span class="s2">"COMPLETED"</span>  <span class="c1"># Job completed successfully</span>
+    <span class="n">FAILED</span> <span class="o">=</span> <span class="s2">"FAILED"</span>  <span class="c1"># Generic / unclassified failure</span>
+    <span class="n">SETUP_FAIL</span> <span class="o">=</span> <span class="s2">"SETUP_FAIL"</span>  <span class="c1"># Setup tool failed</span>
+    <span class="n">SUBMIT_FAIL</span> <span class="o">=</span> <span class="s2">"SUBMIT_FAIL"</span>  <span class="c1"># Submit tool failed</span>
+    <span class="n">SIMULATION_FAIL</span> <span class="o">=</span> <span class="s2">"SIMULATION_FAIL"</span>  <span class="c1"># Status tool reported the sim failed</span>
+    <span class="n">METRIC_FAIL</span> <span class="o">=</span> <span class="s2">"METRIC_FAIL"</span>  <span class="c1"># Postprocess failed / non-finite metric</span>
+    <span class="n">CANCELLED</span> <span class="o">=</span> <span class="s2">"CANCELLED"</span>  <span class="c1"># Job was cancelled</span>
+    <span class="n">UNKNOWN</span> <span class="o">=</span> <span class="s2">"UNKNOWN"</span>  <span class="c1"># Job status could not be determined</span>
+
+<div class="viewcode-block" id="JobStatus.is_failure">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.JobStatus.is_failure">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_failure</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""True if this status represents any kind of failure."""</span>
+        <span class="k">return</span> <span class="bp">self</span> <span class="ow">in</span> <span class="n">FAILURE_STATUSES</span></div>
+
+
+<div class="viewcode-block" id="JobStatus.is_terminal">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.JobStatus.is_terminal">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminal</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""True if this status is terminal (no further transitions expected)."""</span>
+        <span class="k">return</span> <span class="bp">self</span> <span class="ow">in</span> <span class="n">TERMINAL_STATUSES</span></div>
+</div>
+
+
+
+<span class="c1"># Grouping sets used by terminal-state logic so that every failure kind is</span>
+<span class="c1"># treated exactly like the generic FAILED status.</span>
+<span class="n">FAILURE_STATUSES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="n">JobStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">,</span>
+        <span class="n">JobStatus</span><span class="o">.</span><span class="n">SETUP_FAIL</span><span class="p">,</span>
+        <span class="n">JobStatus</span><span class="o">.</span><span class="n">SUBMIT_FAIL</span><span class="p">,</span>
+        <span class="n">JobStatus</span><span class="o">.</span><span class="n">SIMULATION_FAIL</span><span class="p">,</span>
+        <span class="n">JobStatus</span><span class="o">.</span><span class="n">METRIC_FAIL</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="n">TERMINAL_STATUSES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="n">JobStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">,</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">CANCELLED</span><span class="p">}</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">FAILURE_STATUSES</span><span class="p">)</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="JobInfo">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.JobInfo">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">JobInfo</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Information about a submitted job."""</span>
+
+    <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">status</span><span class="p">:</span> <span class="n">JobStatus</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">PENDING</span>
+    <span class="n">setup_tool_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">submit_time</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">)</span>
+    <span class="n">start_time</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">end_time</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">run_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">deck_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">sim_output_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">postprocess_tool_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">exit_code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">metric_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">error_message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># Records *why* a job was cancelled so that resume logic can distinguish</span>
+    <span class="c1"># between an orchestrator-driven walltime cancellation (which should be</span>
+    <span class="c1"># resubmitted to continue the campaign) and a user-initiated stop (which</span>
+    <span class="c1"># should NOT be silently relaunched). Common values:</span>
+    <span class="c1">#   "user"                 -&gt; explicit `smaug stop --cancel-sim-jobs`</span>
+    <span class="c1">#   "orchestrator_walltime"-&gt; signal-driven shutdown (SIGUSR1/SIGTERM/SIGINT)</span>
+    <span class="c1">#   None                   -&gt; not cancelled, or legacy/externally-observed</span>
+    <span class="c1">#                             cancellation from an older registry.</span>
+    <span class="n">cancel_reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="AsyncSimAgent">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">AsyncSimAgent</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Asynchronous simulation agent for SLURM job management.</span>
+
+<span class="sd">    This agent can submit multiple jobs to SLURM without waiting for completion,</span>
+<span class="sd">    monitor job status in parallel, and process results as they become</span>
+<span class="sd">    available.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        workspace: Directory where decks/results are written.</span>
+<span class="sd">        setup_tool: Tool that builds and returns an input deck (required).</span>
+<span class="sd">        submit_tool: Tool that submits jobs to SLURM (required).</span>
+<span class="sd">        job_status_tool: Tool that queries SLURM for a job's state (required).</span>
+<span class="sd">        postprocess_tool: Tool to analyze outputs (optional).</span>
+<span class="sd">        cancel_tool: Tool that cancels a scheduler job by ``job_id`` (optional).</span>
+<span class="sd">            When omitted, cancellation falls back to a built-in SLURM</span>
+<span class="sd">            ``scancel`` call if ``scancel`` is discoverable on PATH; otherwise</span>
+<span class="sd">            cancellation is local-only.</span>
+<span class="sd">        poll_interval: How often to check job status (in seconds).</span>
+<span class="sd">        max_concurrent_jobs: Maximum number of jobs to run concurrently.</span>
+<span class="sd">        system_prompt: Optional system instructions (uses defaults if omitted).</span>
+<span class="sd">    """</span>
+
+<div class="viewcode-block" id="AsyncSimAgent.__init__">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">setup_tool</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+        <span class="n">submit_tool</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+        <span class="n">job_status_tool</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+        <span class="n">workspace</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"./workdir_async"</span><span class="p">,</span>
+        <span class="n">postprocess_tool</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">cancel_tool</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">default_run_dirname</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"run_async"</span><span class="p">,</span>
+        <span class="n">default_deck_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"input.in"</span><span class="p">,</span>
+        <span class="n">default_output_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"sim.output"</span><span class="p">,</span>
+        <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+        <span class="n">max_concurrent_jobs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+        <span class="n">job_registry_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Initialize the AsyncSimAgent.</span>
+
+<span class="sd">        Note: Programmatic API only. This constructor is not invocable by a</span>
+<span class="sd">        prompt-driven LLM agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            workspace: Directory where run directories and decks are written</span>
+<span class="sd">            setup_tool: Decorated tool that builds an input deck</span>
+<span class="sd">            submit_tool: Decorated tool that submits jobs to SLURM</span>
+<span class="sd">            job_status_tool: Decorated tool used by :meth:`check_job_status` to query</span>
+<span class="sd">                the scheduler for a specific job's state.</span>
+<span class="sd">            postprocess_tool: Optional decorated tool to analyze outputs</span>
+<span class="sd">            cancel_tool: Optional decorated tool that cancels a running</span>
+<span class="sd">                scheduler job. Its ``args_schema`` must declare ``job_id``.</span>
+<span class="sd">                ``job_id`` alone is sufficient for SLURM (``scancel &lt;job_id&gt;``).</span>
+<span class="sd">                Other environments may need more context: a frontend (no</span>
+<span class="sd">                scheduler) run needs a PID/process handle (and likely</span>
+<span class="sd">                ``PATH_TO_OUTPUT``), and an alternate scheduler such as Flux</span>
+<span class="sd">                (``flux job cancel &lt;id&gt;``) may key off a different id form. A</span>
+<span class="sd">                cancel tool MAY therefore additionally declare</span>
+<span class="sd">                ``PATH_TO_OUTPUT`` / ``SIM_OUTPUT_FILE``; when present in the</span>
+<span class="sd">                schema they are passed opportunistically. When ``cancel_tool``</span>
+<span class="sd">                is ``None``, :meth:`cancel_job` falls back to a built-in</span>
+<span class="sd">                ``scancel`` call (SLURM only), or local-only bookkeeping if</span>
+<span class="sd">                ``scancel`` is not on PATH.</span>
+<span class="sd">            default_run_dirname: Default run directory name when none is</span>
+<span class="sd">                specified</span>
+<span class="sd">            default_deck_filename: Default input deck filename</span>
+<span class="sd">            default_output_filename: Default simulation output filename</span>
+<span class="sd">            poll_interval: How often to check job status (in seconds)</span>
+<span class="sd">            max_concurrent_jobs: Maximum number of jobs to run concurrently</span>
+<span class="sd">            job_registry_path: Path to store job registry (defaults to</span>
+<span class="sd">                workspace/job_registry.json)</span>
+<span class="sd">        """</span>
+        <span class="c1"># High-level init steps:</span>
+        <span class="c1"># 1) Prepare dirs and defaults</span>
+        <span class="c1"># 2) Validate and index tools</span>
+        <span class="c1"># 3) Load registry and configure logging</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">workspace</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">workspace</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workspace</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">default_run_dirname</span> <span class="o">=</span> <span class="n">default_run_dirname</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">default_deck_filename</span> <span class="o">=</span> <span class="n">default_deck_filename</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">default_output_filename</span> <span class="o">=</span> <span class="n">default_output_filename</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">poll_interval</span> <span class="o">=</span> <span class="n">poll_interval</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_concurrent_jobs</span> <span class="o">=</span> <span class="n">max_concurrent_jobs</span>
+
+        <span class="c1"># Set up job registry path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span> <span class="o">=</span> <span class="n">job_registry_path</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="n">workspace</span><span class="p">,</span> <span class="s2">"job_registry.json"</span>
+        <span class="p">)</span>
+        <span class="c1"># Track the mtime of the last-loaded registry to make reloads idempotent</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_registry_mtime</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># Initialize job tracking</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">JobInfo</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">JobInfo</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="c1"># Guards concurrent submissions: serializes registry mutations/writes and</span>
+        <span class="c1"># the (idempotent) job-monitor start so overlapping submit_job() calls</span>
+        <span class="c1"># (e.g. from AsyncSimOptAgent's concurrent batch submission) cannot</span>
+        <span class="c1"># corrupt the registry file or start multiple monitor tasks. Lazily</span>
+        <span class="c1"># created on first use because the event loop may not exist at __init__</span>
+        <span class="c1"># time (see _get_registry_lock).</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_registry_lock</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># Setup tool</span>
+        <span class="c1"># - Validate the provided setup tool is @tool-decorated so it exposes</span>
+        <span class="c1">#   .invoke and (optionally) .args_schema like a LangChain tool.</span>
+        <span class="c1"># - Enforce required arg names for the setup tool:</span>
+        <span class="c1">#   PATH_TO_DECK (directory) and DECK_FILE (filename). These names are</span>
+        <span class="c1">#   relied on later when wiring calls from the Python API.</span>
+        <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"setup_tool"</span><span class="p">,</span> <span class="n">setup_tool</span><span class="p">)</span>
+        <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span>
+            <span class="s2">"setup_tool"</span><span class="p">,</span> <span class="n">setup_tool</span><span class="p">,</span> <span class="p">[</span><span class="s2">"PATH_TO_DECK"</span><span class="p">,</span> <span class="s2">"DECK_FILE"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_setup_tool</span> <span class="o">=</span> <span class="n">setup_tool</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_setup_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+            <span class="n">setup_tool</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">setup_tool</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"setup_tool"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="c1"># Keep a single-entry registry so callers that key tools by name</span>
+        <span class="c1"># (e.g. serialization / resume) continue to work.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_setup_registry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_setup_name</span><span class="p">:</span> <span class="n">setup_tool</span><span class="p">}</span>
+
+        <span class="c1"># Submit tool</span>
+        <span class="c1"># - Validate decoration and required args (PATH_TO_DECK, DECK_FILE).</span>
+        <span class="c1"># - Some submit tools optionally accept SIM_OUTPUT_FILE. We do not</span>
+        <span class="c1">#   require it here; instead we detect its presence dynamically via</span>
+        <span class="c1">#   args_schema when preparing submit kwargs (see below in wrappers).</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_submit</span> <span class="o">=</span> <span class="n">submit_tool</span>
+        <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"submit_tool"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">)</span>
+        <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span>
+            <span class="s2">"submit_tool"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">,</span> <span class="p">[</span><span class="s2">"PATH_TO_DECK"</span><span class="p">,</span> <span class="s2">"DECK_FILE"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_submit_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"submit_tool"</span><span class="p">)</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Job status tool (required)</span>
+        <span class="c1"># - This tool is the explicit hook for querying the scheduler (e.g., squeue,</span>
+        <span class="c1">#   sacct) for a specific job_id.</span>
+        <span class="c1"># - We require it to declare the standard fields used by check_job_status.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span> <span class="o">=</span> <span class="n">job_status_tool</span>
+        <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"job_status_tool"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span><span class="p">)</span>
+        <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span>
+            <span class="s2">"job_status_tool"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span><span class="p">,</span>
+            <span class="p">[</span><span class="s2">"PATH_TO_OUTPUT"</span><span class="p">,</span> <span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">,</span> <span class="s2">"job_id"</span><span class="p">],</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span><span class="p">,</span>
+            <span class="s2">"name"</span><span class="p">,</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"job_status_tool"</span><span class="p">),</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Postprocess tool</span>
+        <span class="c1"># - Validate decoration and enforce standard arg names:</span>
+        <span class="c1">#   PATH_TO_OUTPUT and SIM_OUTPUT_FILE.</span>
+        <span class="c1"># - Optional: a run may have no postprocess tool.</span>
+        <span class="c1"># - Keep a single-entry registry by name so serialization / resume</span>
+        <span class="c1">#   paths that reference postprocess_tool_name keep working.</span>
+        <span class="k">if</span> <span class="n">postprocess_tool</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_tool</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_name</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_post_registry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"postprocess_tool"</span><span class="p">,</span> <span class="n">postprocess_tool</span><span class="p">)</span>
+            <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span>
+                <span class="s2">"postprocess_tool"</span><span class="p">,</span>
+                <span class="n">postprocess_tool</span><span class="p">,</span>
+                <span class="p">[</span><span class="s2">"PATH_TO_OUTPUT"</span><span class="p">,</span> <span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">],</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_tool</span> <span class="o">=</span> <span class="n">postprocess_tool</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+                <span class="n">postprocess_tool</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">,</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">postprocess_tool</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"postprocess_tool"</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_post_registry</span> <span class="o">=</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_name</span><span class="p">:</span> <span class="n">postprocess_tool</span><span class="p">}</span>
+
+        <span class="c1"># Cancel tool (optional)</span>
+        <span class="c1"># - Used by :meth:`cancel_job` to terminate a scheduler job.</span>
+        <span class="c1"># - Only required argument is ``job_id`` (sufficient for SLURM's</span>
+        <span class="c1">#   ``scancel``). See the constructor docstring for the frontend/Flux</span>
+        <span class="c1">#   caveats motivating the opportunistic optional-arg passing below.</span>
+        <span class="c1"># - When omitted, :meth:`cancel_job` falls back to a built-in</span>
+        <span class="c1">#   ``scancel`` call (or local-only bookkeeping if ``scancel`` is not</span>
+        <span class="c1">#   discoverable on PATH), so SLURM users get working cancellation with</span>
+        <span class="c1">#   zero extra tooling and non-SLURM users are unaffected.</span>
+        <span class="k">if</span> <span class="n">cancel_tool</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_name</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"cancel_tool"</span><span class="p">,</span> <span class="n">cancel_tool</span><span class="p">)</span>
+            <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span><span class="s2">"cancel_tool"</span><span class="p">,</span> <span class="n">cancel_tool</span><span class="p">,</span> <span class="p">[</span><span class="s2">"job_id"</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span> <span class="o">=</span> <span class="n">cancel_tool</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+                <span class="n">cancel_tool</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">,</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">cancel_tool</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="s2">"cancel_tool"</span><span class="p">),</span>
+            <span class="p">)</span>
+
+        <span class="c1"># Load existing job registry if available</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_load_job_registry</span><span class="p">()</span>
+
+        <span class="c1"># Logger setup</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"AsyncSimAgent"</span><span class="p">)</span>
+        <span class="n">handler</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">()</span>
+        <span class="n">formatter</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">Formatter</span><span class="p">(</span>
+            <span class="s2">"</span><span class="si">%(asctime)s</span><span class="s2"> - </span><span class="si">%(name)s</span><span class="s2"> - </span><span class="si">%(levelname)s</span><span class="s2"> - </span><span class="si">%(message)s</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="n">handler</span><span class="o">.</span><span class="n">setFormatter</span><span class="p">(</span><span class="n">formatter</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">handler</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.get_tool_registry">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.get_tool_registry">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_tool_registry</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return registries of available tools grouped by role.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Returns a dict with keys 'setup', 'submit', 'postprocess' mapping</span>
+<span class="sd">        names to tools.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"setup"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_setup_registry</span><span class="p">),</span>
+            <span class="s2">"submit"</span><span class="p">:</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_submit_name</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">},</span>
+            <span class="s2">"job_status"</span><span class="p">:</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool_name</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span><span class="p">},</span>
+            <span class="s2">"postprocess"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_post_registry</span><span class="p">),</span>
+            <span class="c1"># The 'cancel' group is empty when no cancel tool was supplied</span>
+            <span class="c1"># (built-in scancel fallback is used instead at cancel time).</span>
+            <span class="s2">"cancel"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_cancel_name</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span><span class="p">}</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="p">{}</span>
+            <span class="p">),</span>
+        <span class="p">}</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_job_registry</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Load job registry from disk if it exists.</span>
+
+<span class="sd">        Note: Internal programmatic API; not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Populates self._active_jobs and self._completed_jobs from a JSON</span>
+<span class="sd">        registry if present. Silently ignores malformed entries but logs</span>
+<span class="sd">        warnings.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="p">):</span>
+                <span class="k">return</span>
+
+            <span class="c1"># Check file modification time to avoid needless reloading when the</span>
+            <span class="c1"># registry file has not changed since the last load.</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">mtime</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">getmtime</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="n">mtime</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_registry_mtime"</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_registry_mtime</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">mtime</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">mtime</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">_registry_mtime</span>
+            <span class="p">):</span>
+                <span class="c1"># Nothing changed since last load</span>
+                <span class="k">return</span>
+
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">_parse_jobs</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">JobInfo</span><span class="p">]:</span>
+                <span class="n">jobs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">JobInfo</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="n">items</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>  <span class="c1"># tolerate legacy list format</span>
+                    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span>
+                        <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">,</span> <span class="n">i</span><span class="p">)),</span> <span class="n">j</span><span class="p">)</span>
+                        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+                    <span class="p">]</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">jobs</span>
+
+                <span class="k">for</span> <span class="n">jid</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                        <span class="k">continue</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">status_raw</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"UNKNOWN"</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+                        <span class="k">if</span> <span class="n">status_raw</span> <span class="ow">in</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">__members__</span><span class="p">:</span>
+                            <span class="n">status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="p">[</span><span class="n">status_raw</span><span class="p">]</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="n">status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">UNKNOWN</span>
+
+                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{}),</span> <span class="nb">dict</span><span class="p">):</span>
+                            <span class="n">jstat_params</span> <span class="o">=</span> <span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{})</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="n">jstat_params</span> <span class="o">=</span> <span class="p">{}</span>
+
+                        <span class="n">ji</span> <span class="o">=</span> <span class="n">JobInfo</span><span class="p">(</span>
+                            <span class="n">job_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job_id"</span><span class="p">,</span> <span class="n">jid</span><span class="p">)),</span>
+                            <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span>
+                            <span class="n">setup_tool_name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"setup_tool_name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                            <span class="n">submit_time</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"submit_time"</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())),</span>
+                            <span class="n">start_time</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"start_time"</span><span class="p">),</span>
+                            <span class="n">end_time</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"end_time"</span><span class="p">),</span>
+                            <span class="n">run_dir</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_dir"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                            <span class="n">deck_filename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deck_filename"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                            <span class="n">sim_output_file</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sim_output_file"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+                            <span class="n">params</span><span class="o">=</span><span class="n">jstat_params</span><span class="p">,</span>
+                            <span class="n">postprocess_tool_name</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"postprocess_tool_name"</span><span class="p">),</span>
+                            <span class="n">exit_code</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"exit_code"</span><span class="p">),</span>
+                            <span class="n">metric_value</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"metric_value"</span><span class="p">),</span>
+                            <span class="n">error_message</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error_message"</span><span class="p">),</span>
+                            <span class="c1"># Backward compatible: older registries have no</span>
+                            <span class="c1"># "cancel_reason" key, so default to None.</span>
+                            <span class="n">cancel_reason</span><span class="o">=</span><span class="n">j</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cancel_reason"</span><span class="p">),</span>
+                        <span class="p">)</span>
+                        <span class="n">jobs</span><span class="p">[</span><span class="n">ji</span><span class="o">.</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">ji</span>
+                    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                        <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"AsyncSimAgent"</span><span class="p">)</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                            <span class="sa">f</span><span class="s2">"Failed to parse job entry </span><span class="si">{</span><span class="n">jid</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+                        <span class="p">)</span>
+                <span class="k">return</span> <span class="n">jobs</span>
+
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span> <span class="o">=</span> <span class="n">_parse_jobs</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"active_jobs"</span><span class="p">,</span> <span class="p">{}))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span> <span class="o">=</span> <span class="n">_parse_jobs</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"completed_jobs"</span><span class="p">,</span> <span class="p">{}))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span> <span class="o">=</span> <span class="p">{}</span>
+
+            <span class="c1"># Remember the mtime we last loaded so repeated calls are cheap</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_registry_mtime</span> <span class="o">=</span> <span class="n">mtime</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="c1"># Best effort; ignore if we cannot set this</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_registry_mtime</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"AsyncSimAgent"</span><span class="p">)</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Failed to load job registry '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+<div class="viewcode-block" id="AsyncSimAgent.reload_registry">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.reload_registry">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">reload_registry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job_registry_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Reload job registry from a new path.</span>
+
+<span class="sd">        Public convenience method for pointing this agent at an existing</span>
+<span class="sd">        job_registry.json and populating in-memory state from it. This is</span>
+<span class="sd">        safe to call multiple times; it will replace the in-memory active</span>
+<span class="sd">        and completed job maps with the contents of the provided registry.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_registry_path: Path to a job_registry.json file on disk.</span>
+<span class="sd">        """</span>
+        <span class="c1"># Update the path and attempt to load. Use the module logger if</span>
+        <span class="c1"># instance logger isn't available yet.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span> <span class="o">=</span> <span class="n">job_registry_path</span>
+        <span class="n">logger</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"logger"</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"AsyncSimAgent"</span><span class="p">))</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Reloading job registry from '</span><span class="si">{</span><span class="n">job_registry_path</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
+        <span class="c1"># Delegate to the internal loader which is idempotent and handles</span>
+        <span class="c1"># malformed files gracefully.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_load_job_registry</span><span class="p">()</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_save_job_registry</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Save job registry to disk.</span>
+
+<span class="sd">        Note: Internal programmatic API; not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Writes both active and completed jobs into a JSON file for</span>
+<span class="sd">        persistence.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">_ji_to_dict</span><span class="p">(</span><span class="n">ji</span><span class="p">:</span> <span class="n">JobInfo</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">"job_id"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">job_id</span><span class="p">,</span>
+                    <span class="s2">"status"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+                    <span class="s2">"setup_tool_name"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">setup_tool_name</span><span class="p">,</span>
+                    <span class="s2">"submit_time"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">submit_time</span><span class="p">,</span>
+                    <span class="s2">"start_time"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">start_time</span><span class="p">,</span>
+                    <span class="s2">"end_time"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">end_time</span><span class="p">,</span>
+                    <span class="s2">"run_dir"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">run_dir</span><span class="p">,</span>
+                    <span class="s2">"deck_filename"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">deck_filename</span><span class="p">,</span>
+                    <span class="s2">"sim_output_file"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">sim_output_file</span><span class="p">,</span>
+                    <span class="s2">"params"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">params</span><span class="p">,</span>
+                    <span class="s2">"postprocess_tool_name"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">postprocess_tool_name</span><span class="p">,</span>
+                    <span class="s2">"exit_code"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">exit_code</span><span class="p">,</span>
+                    <span class="s2">"metric_value"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">metric_value</span><span class="p">,</span>
+                    <span class="s2">"error_message"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">error_message</span><span class="p">,</span>
+                    <span class="c1"># Persist the cancellation reason so resume can gate</span>
+                    <span class="c1"># auto-resubmit on it (see AsyncSimOptAgent resume logic).</span>
+                    <span class="s2">"cancel_reason"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">cancel_reason</span><span class="p">,</span>
+                <span class="p">}</span>
+
+            <span class="n">data</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"version"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+                <span class="s2">"workspace"</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workspace</span><span class="p">),</span>
+                <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
+                <span class="s2">"active_jobs"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="n">jid</span><span class="p">:</span> <span class="n">_ji_to_dict</span><span class="p">(</span><span class="n">ji</span><span class="p">)</span> <span class="k">for</span> <span class="n">jid</span><span class="p">,</span> <span class="n">ji</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">},</span>
+                <span class="s2">"completed_jobs"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="n">jid</span><span class="p">:</span> <span class="n">_ji_to_dict</span><span class="p">(</span><span class="n">ji</span><span class="p">)</span> <span class="k">for</span> <span class="n">jid</span><span class="p">,</span> <span class="n">ji</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">},</span>
+            <span class="p">}</span>
+
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"AsyncSimAgent"</span><span class="p">)</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Failed to save job registry '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">job_registry_path</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_jobinfo_to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ji</span><span class="p">:</span> <span class="n">JobInfo</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Serialize JobInfo to a JSON-friendly dict.</span>
+
+<span class="sd">        Note: Programmatic helper; not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"job_id"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">job_id</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+            <span class="s2">"setup_tool_name"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">setup_tool_name</span><span class="p">,</span>
+            <span class="s2">"submit_time"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">submit_time</span><span class="p">,</span>
+            <span class="s2">"start_time"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">start_time</span><span class="p">,</span>
+            <span class="s2">"end_time"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">end_time</span><span class="p">,</span>
+            <span class="s2">"run_dir"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">run_dir</span><span class="p">,</span>
+            <span class="s2">"deck_filename"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">deck_filename</span><span class="p">,</span>
+            <span class="s2">"sim_output_file"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">sim_output_file</span><span class="p">,</span>
+            <span class="s2">"params"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">params</span><span class="p">,</span>
+            <span class="s2">"postprocess_tool_name"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">postprocess_tool_name</span><span class="p">,</span>
+            <span class="s2">"exit_code"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">exit_code</span><span class="p">,</span>
+            <span class="s2">"metric_value"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">metric_value</span><span class="p">,</span>
+            <span class="s2">"error_message"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">error_message</span><span class="p">,</span>
+            <span class="c1"># Persist the cancellation reason (see JobInfo.cancel_reason).</span>
+            <span class="s2">"cancel_reason"</span><span class="p">:</span> <span class="n">ji</span><span class="o">.</span><span class="n">cancel_reason</span><span class="p">,</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_registry_lock</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the registry lock, creating it lazily on first use.</span>
+
+<span class="sd">        The lock cannot always be created in ``__init__`` because there may be</span>
+<span class="sd">        no running event loop at construction time. It is created on first</span>
+<span class="sd">        access, which always occurs from within a coroutine (and thus a running</span>
+<span class="sd">        loop) via :meth:`submit_job`.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The :class:`asyncio.Lock` guarding registry mutations and monitor</span>
+<span class="sd">            start.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_registry_lock</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_registry_lock</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_registry_lock</span>
+
+<div class="viewcode-block" id="AsyncSimAgent.setup_job">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.setup_job">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">setup_job</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">setup_tool_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+        <span class="n">run_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">deck_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">setup_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Set up a simulation job asynchronously.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            setup_tool_name: Name of the setup tool to use</span>
+<span class="sd">            params: Parameters to pass to the setup tool</span>
+<span class="sd">            run_dir: Directory for this run (relative to workspace)</span>
+<span class="sd">            deck_filename: Filename for the deck</span>
+<span class="sd">            setup_args: Optional dictionary of non-required arguments to the setup tool.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Path to the created deck</span>
+<span class="sd">        """</span>
+        <span class="c1"># Resolve setup tool</span>
+        <span class="k">if</span> <span class="n">setup_tool_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_setup_registry</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown setup tool: </span><span class="si">{</span><span class="n">setup_tool_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">setup_tool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_setup_registry</span><span class="p">[</span><span class="n">setup_tool_name</span><span class="p">]</span>
+
+        <span class="c1"># Resolve run directory</span>
+        <span class="k">if</span> <span class="n">run_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">run_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_run_dirname</span>
+
+        <span class="c1"># Make absolute path if relative</span>
+        <span class="n">workspace_abs</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workspace</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+            <span class="n">abs_run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">workspace_abs</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Verify absolute path is within workspace</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">commonpath</span><span class="p">([</span><span class="n">workspace_abs</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">])</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
+                <span class="n">workspace_abs</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Run directory '</span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">' must be within "</span>
+                    <span class="sa">f</span><span class="s2">"workspace '</span><span class="si">{</span><span class="n">workspace_abs</span><span class="si">}</span><span class="s2">'"</span>
+                <span class="p">)</span>
+            <span class="n">abs_run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span>
+
+        <span class="c1"># Ensure directory exists</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">abs_run_dir</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="c1"># Resolve deck filename</span>
+        <span class="k">if</span> <span class="n">deck_filename</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">deck_filename</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_deck_filename</span>
+
+        <span class="c1"># Prepare parameters</span>
+        <span class="n">setup_params</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">setup_params</span><span class="p">[</span><span class="s2">"PATH_TO_DECK"</span><span class="p">]</span> <span class="o">=</span> <span class="n">abs_run_dir</span>
+        <span class="n">setup_params</span><span class="p">[</span><span class="s2">"DECK_FILE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">deck_filename</span>
+
+        <span class="c1"># If setup_args contains additional parameters that should be passed to setup,</span>
+        <span class="c1"># merge them into setup_params</span>
+        <span class="k">if</span> <span class="n">setup_args</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">setup_args</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">setup_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">setup_params</span><span class="p">:</span>  <span class="c1"># Don't override explicit params</span>
+                    <span class="n">setup_params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+
+        <span class="c1"># Call setup tool. The tool's .invoke() is synchronous and may block for</span>
+        <span class="c1"># a long time (e.g. 1-2 minutes to render an input deck). Offload it to a</span>
+        <span class="c1"># worker thread so it does not stall the event loop and so concurrent</span>
+        <span class="c1"># submissions (via asyncio.gather) can truly overlap.</span>
+        <span class="n">deck_path</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">setup_tool</span><span class="o">.</span><span class="n">invoke</span><span class="p">,</span> <span class="n">setup_params</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Set up job in </span><span class="si">{</span><span class="n">abs_run_dir</span><span class="si">}</span><span class="s2"> with </span><span class="si">{</span><span class="n">deck_filename</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">deck_path</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.submit_job">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.submit_job">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">submit_job</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">setup_tool_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">run_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">deck_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">sim_output_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"sim.output"</span><span class="p">,</span>
+        <span class="n">postprocess_tool_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">setup_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">submit_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">check_status_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">post_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Set up and submit a job asynchronously.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            setup_tool_name: Name of the setup tool to use</span>
+<span class="sd">            params: Parameters to pass to the setup tool</span>
+<span class="sd">            run_dir: Directory for this run (relative to workspace)</span>
+<span class="sd">            deck_filename: Filename for the deck</span>
+<span class="sd">            sim_output_file: Output filename produced by the simulator</span>
+<span class="sd">            postprocess_tool_name: Name of post-processing tool to use upon</span>
+<span class="sd">                completion</span>
+<span class="sd">            setup_args: Optional explicit kwargs for the setup tool</span>
+<span class="sd">            submit_args: Optional explicit kwargs for the submit tool</span>
+<span class="sd">            check_status_args: Optional explicit kwargs for the status-check tool</span>
+<span class="sd">            post_args: Optional explicit kwargs for the post-processing tool</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            jobID: Numeric job identifier</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            Exception: If setup or submission fails. A JobInfo record with</span>
+<span class="sd">                status=FAILED will be created in the registry before re-raising.</span>
+<span class="sd">        """</span>
+        <span class="c1"># Resolve run directory early so we can record it even if setup fails</span>
+        <span class="k">if</span> <span class="n">run_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">run_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_run_dirname</span>
+
+        <span class="n">workspace_abs</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workspace</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+            <span class="n">abs_run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">workspace_abs</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">commonpath</span><span class="p">([</span><span class="n">workspace_abs</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">])</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
+                <span class="n">workspace_abs</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Run directory '</span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">' must be within "</span>
+                    <span class="sa">f</span><span class="s2">"workspace '</span><span class="si">{</span><span class="n">workspace_abs</span><span class="si">}</span><span class="s2">'"</span>
+                <span class="p">)</span>
+            <span class="n">abs_run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span>
+
+        <span class="c1"># Resolve deck filename</span>
+        <span class="k">if</span> <span class="n">deck_filename</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">deck_filename</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_deck_filename</span>
+
+        <span class="c1"># Generate a synthetic job_id for setup/submit failures</span>
+        <span class="c1"># Use timestamp + counter to ensure uniqueness</span>
+        <span class="n">synthetic_job_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"setup_failed_</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1000</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="c1"># First set up the job</span>
+            <span class="n">deck_path</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">setup_job</span><span class="p">(</span>
+                <span class="n">setup_tool_name</span><span class="o">=</span><span class="n">setup_tool_name</span><span class="p">,</span>
+                <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+                <span class="n">run_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">,</span>
+                <span class="n">deck_filename</span><span class="o">=</span><span class="n">deck_filename</span><span class="p">,</span>
+                <span class="n">setup_args</span><span class="o">=</span><span class="n">setup_args</span><span class="p">,</span>
+            <span class="p">)</span>
+
+            <span class="c1"># Get the absolute run directory and deck filename</span>
+            <span class="n">abs_run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">deck_path</span><span class="p">)</span>
+            <span class="n">deck_filename</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">deck_path</span><span class="p">)</span>
+
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">setup_error</span><span class="p">:</span>
+            <span class="c1"># Setup failed - record this in the registry</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Setup failed for </span><span class="si">{</span><span class="n">setup_tool_name</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">abs_run_dir</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">setup_error</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+            <span class="c1"># Create a job info record for the failed setup</span>
+            <span class="n">job_info</span> <span class="o">=</span> <span class="n">JobInfo</span><span class="p">(</span>
+                <span class="n">job_id</span><span class="o">=</span><span class="n">synthetic_job_id</span><span class="p">,</span>
+                <span class="n">status</span><span class="o">=</span><span class="n">JobStatus</span><span class="o">.</span><span class="n">SETUP_FAIL</span><span class="p">,</span>
+                <span class="n">setup_tool_name</span><span class="o">=</span><span class="n">setup_tool_name</span><span class="p">,</span>
+                <span class="n">run_dir</span><span class="o">=</span><span class="n">abs_run_dir</span><span class="p">,</span>
+                <span class="n">deck_filename</span><span class="o">=</span><span class="n">deck_filename</span><span class="p">,</span>
+                <span class="n">sim_output_file</span><span class="o">=</span><span class="n">sim_output_file</span><span class="p">,</span>
+                <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+                <span class="n">postprocess_tool_name</span><span class="o">=</span><span class="n">postprocess_tool_name</span><span class="p">,</span>
+                <span class="n">error_message</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Setup failed: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">setup_error</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">end_time</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
+            <span class="p">)</span>
+
+            <span class="c1"># Add directly to completed jobs (it's already terminal)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">[</span><span class="n">synthetic_job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span>
+
+            <span class="c1"># Save job registry to persist the failure. Guard the write so</span>
+            <span class="c1"># concurrent submissions cannot corrupt the registry file.</span>
+            <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_registry_lock</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span>
+
+            <span class="c1"># Attach the specific failure status to the exception so callers</span>
+            <span class="c1"># (e.g. AsyncSimOptAgent._submit_one) can classify it without racing</span>
+            <span class="c1"># on a shared failure list under concurrent submission.</span>
+            <span class="n">setup_error</span><span class="o">.</span><span class="n">smaug_job_status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">SETUP_FAIL</span>
+
+            <span class="c1"># Re-raise the exception so the optimizer knows submission failed</span>
+            <span class="k">raise</span>
+
+        <span class="c1"># Prepare submit arguments</span>
+        <span class="n">submit_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"PATH_TO_DECK"</span><span class="p">:</span> <span class="n">abs_run_dir</span><span class="p">,</span>
+            <span class="s2">"DECK_FILE"</span><span class="p">:</span> <span class="n">deck_filename</span><span class="p">,</span>
+        <span class="p">}</span>
+
+        <span class="c1"># Add SIM_OUTPUT_FILE if supported by the submit tool.</span>
+        <span class="c1"># We detect support via args_schema to avoid passing unknown kwargs.</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">,</span> <span class="s2">"args_schema"</span><span class="p">):</span>
+            <span class="n">fields</span> <span class="o">=</span> <span class="n">_field_list_from_args_schema</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="p">,</span> <span class="s2">"args_schema"</span><span class="p">))</span>
+            <span class="n">field_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">field</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">}</span>
+            <span class="k">if</span> <span class="s2">"SIM_OUTPUT_FILE"</span> <span class="ow">in</span> <span class="n">field_names</span><span class="p">:</span>
+                <span class="n">submit_kwargs</span><span class="p">[</span><span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">sim_output_file</span>
+
+        <span class="c1"># Add any explicit overrides</span>
+        <span class="k">if</span> <span class="n">submit_args</span><span class="p">:</span>
+            <span class="n">submit_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">submit_args</span><span class="p">)</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="c1"># Submit the job. Like setup, the submit tool's .invoke() is</span>
+            <span class="c1"># synchronous and may block (e.g. staging + sbatch). Offload it to a</span>
+            <span class="c1"># worker thread so the event loop stays responsive and concurrent</span>
+            <span class="c1"># batch submissions can overlap.</span>
+            <span class="n">job_id</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_submit</span><span class="o">.</span><span class="n">invoke</span><span class="p">,</span> <span class="n">submit_kwargs</span><span class="p">)</span>
+
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">submit_error</span><span class="p">:</span>
+            <span class="c1"># Submit failed (after successful setup) - record this too</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Submit failed for </span><span class="si">{</span><span class="n">setup_tool_name</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">abs_run_dir</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">submit_error</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+            <span class="n">job_info</span> <span class="o">=</span> <span class="n">JobInfo</span><span class="p">(</span>
+                <span class="n">job_id</span><span class="o">=</span><span class="n">synthetic_job_id</span><span class="p">,</span>
+                <span class="n">status</span><span class="o">=</span><span class="n">JobStatus</span><span class="o">.</span><span class="n">SUBMIT_FAIL</span><span class="p">,</span>
+                <span class="n">setup_tool_name</span><span class="o">=</span><span class="n">setup_tool_name</span><span class="p">,</span>
+                <span class="n">run_dir</span><span class="o">=</span><span class="n">abs_run_dir</span><span class="p">,</span>
+                <span class="n">deck_filename</span><span class="o">=</span><span class="n">deck_filename</span><span class="p">,</span>
+                <span class="n">sim_output_file</span><span class="o">=</span><span class="n">sim_output_file</span><span class="p">,</span>
+                <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+                <span class="n">postprocess_tool_name</span><span class="o">=</span><span class="n">postprocess_tool_name</span><span class="p">,</span>
+                <span class="n">error_message</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Submit failed: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">submit_error</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">end_time</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
+            <span class="p">)</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">[</span><span class="n">synthetic_job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span>
+            <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_registry_lock</span><span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span>
+
+            <span class="c1"># Attach the specific failure status (distinct from SETUP_FAIL) so</span>
+            <span class="c1"># callers can classify without racing on a shared failure list.</span>
+            <span class="n">submit_error</span><span class="o">.</span><span class="n">smaug_job_status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">SUBMIT_FAIL</span>
+
+            <span class="k">raise</span>
+
+        <span class="c1"># Ensure the job_id used in registries is a string, even though 'submit_tool'</span>
+        <span class="c1"># should always return a string.</span>
+        <span class="n">job_id_str</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+
+        <span class="c1"># Create job info record</span>
+        <span class="n">job_info</span> <span class="o">=</span> <span class="n">JobInfo</span><span class="p">(</span>
+            <span class="n">job_id</span><span class="o">=</span><span class="n">job_id_str</span><span class="p">,</span>
+            <span class="n">status</span><span class="o">=</span><span class="n">JobStatus</span><span class="o">.</span><span class="n">PENDING</span><span class="p">,</span>
+            <span class="n">setup_tool_name</span><span class="o">=</span><span class="n">setup_tool_name</span><span class="p">,</span>
+            <span class="n">run_dir</span><span class="o">=</span><span class="n">abs_run_dir</span><span class="p">,</span>
+            <span class="n">deck_filename</span><span class="o">=</span><span class="n">deck_filename</span><span class="p">,</span>
+            <span class="n">sim_output_file</span><span class="o">=</span><span class="n">sim_output_file</span><span class="p">,</span>
+            <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+            <span class="n">postprocess_tool_name</span><span class="o">=</span><span class="n">postprocess_tool_name</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Add to active jobs, persist the registry, and (idempotently) start the</span>
+        <span class="c1"># job monitor under the registry lock. Holding the lock across these</span>
+        <span class="c1"># steps serializes registry writes and guarantees exactly one monitor</span>
+        <span class="c1"># task is started even when many submit_job() calls run concurrently.</span>
+        <span class="c1"># NOTE: We ensure the keys to the registry are strings to agree with the</span>
+        <span class="c1"># run.Trials.job_id object type used in AsyncSimOptAgent.</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_registry_lock</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">[</span><span class="n">job_id_str</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span>
+
+            <span class="c1"># Save job registry</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span>
+
+            <span class="c1"># Start job monitor if not already running</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
+                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_job_monitor</span><span class="p">(</span>
+                    <span class="n">check_status_args</span><span class="p">,</span>
+                    <span class="n">post_args</span><span class="p">,</span>
+                <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Submitted job </span><span class="si">{</span><span class="n">job_id_str</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">abs_run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">job_id_str</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.check_job_status">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.check_job_status">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_job_status</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">check_status_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">JobStatus</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check the status of a job asynchronously.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_id: ID of the job to check</span>
+<span class="sd">            check_status_args: Additional kwargs for the check_status_tool</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Current status of the job</span>
+<span class="sd">        """</span>
+        <span class="c1"># Check if job is in our registry</span>
+        <span class="n">job_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_job_info</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">job_info</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> not found in registry"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">UNKNOWN</span>
+
+        <span class="c1"># If job is already in a terminal state, return that status</span>
+        <span class="k">if</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">is_terminal</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span>
+
+        <span class="c1"># Prepare parameters</span>
+        <span class="n">check_params</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">check_params</span><span class="p">[</span><span class="s2">"PATH_TO_OUTPUT"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">run_dir</span>
+        <span class="n">check_params</span><span class="p">[</span><span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">sim_output_file</span>
+        <span class="n">check_params</span><span class="p">[</span><span class="s2">"job_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_id</span>
+
+        <span class="c1"># If check_status_args contains additional parameters that should be passed</span>
+        <span class="c1"># from YAML, merge them into check_params</span>
+        <span class="k">if</span> <span class="n">check_status_args</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">check_status_args</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">check_status_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">check_params</span><span class="p">:</span>
+                    <span class="n">check_params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+
+        <span class="c1"># Query the scheduler via the explicitly configured job-status tool.</span>
+        <span class="c1"># This avoids relying on name-based heuristics over the postprocess tool.</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_status_tool</span><span class="o">.</span><span class="n">invoke</span><span class="p">(</span><span class="n">check_params</span><span class="p">)</span>
+
+            <span class="c1"># Parse the result to determine status</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"status"</span> <span class="ow">in</span> <span class="n">result</span><span class="p">:</span>
+                <span class="n">status_str</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">new_status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="p">[</span><span class="n">status_str</span><span class="p">]</span>
+                    <span class="c1"># The status tool reports a generic "FAILED" when the</span>
+                    <span class="c1"># simulation itself did not complete successfully. Record</span>
+                    <span class="c1"># the specific SIMULATION_FAIL cause in our registry.</span>
+                    <span class="k">if</span> <span class="n">new_status</span> <span class="o">==</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">:</span>
+                        <span class="n">new_status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">SIMULATION_FAIL</span>
+                    <span class="c1"># Update job info</span>
+                    <span class="n">job_info</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">new_status</span>
+                    <span class="k">if</span> <span class="n">new_status</span> <span class="o">==</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">RUNNING</span> <span class="ow">and</span> <span class="n">job_info</span><span class="o">.</span><span class="n">start_time</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">job_info</span><span class="o">.</span><span class="n">start_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+                    <span class="k">elif</span> <span class="n">new_status</span><span class="o">.</span><span class="n">is_terminal</span><span class="p">():</span>
+                        <span class="n">job_info</span><span class="o">.</span><span class="n">end_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+                        <span class="k">if</span> <span class="s2">"exit_code"</span> <span class="ow">in</span> <span class="n">result</span><span class="p">:</span>
+                            <span class="n">job_info</span><span class="o">.</span><span class="n">exit_code</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">"exit_code"</span><span class="p">]</span>
+                    <span class="k">return</span> <span class="n">new_status</span>
+                <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown job status: </span><span class="si">{</span><span class="n">status_str</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unexpected status result format: </span><span class="si">{</span><span class="n">result</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error checking job status: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.postprocess_job">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.postprocess_job">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">postprocess_job</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">post_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Post-process a completed job.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_id: ID of the job to post-process</span>
+<span class="sd">            post_args: Additional kwargs from YAML for post_tool</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary containing post-processing results</span>
+<span class="sd">        """</span>
+        <span class="c1"># Check if job exists</span>
+        <span class="n">job_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_job_info</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">job_info</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> not found"</span><span class="p">)</span>
+
+        <span class="c1"># If job is not completed, wait for it</span>
+        <span class="k">if</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> is not completed, waiting..."</span><span class="p">)</span>
+            <span class="n">status_dict</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">wait_for_jobs</span><span class="p">([</span><span class="n">job_id</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">status_dict</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span> <span class="o">!=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> did not complete successfully: </span><span class="si">{</span><span class="n">status_dict</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+
+        <span class="c1"># Select the single configured post-processing tool. If a specific</span>
+        <span class="c1"># postprocess_tool_name was recorded on the job (e.g. from a resumed</span>
+        <span class="c1"># run), validate it matches the configured tool.</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_tool</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="s2">"No post-processing tool available"</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">job_info</span><span class="o">.</span><span class="n">postprocess_tool_name</span>
+            <span class="ow">and</span> <span class="n">job_info</span><span class="o">.</span><span class="n">postprocess_tool_name</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_name</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Unknown postprocess tool: </span><span class="si">{</span><span class="n">job_info</span><span class="o">.</span><span class="n">postprocess_tool_name</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+        <span class="n">postprocess_tool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postprocess_tool</span>
+
+        <span class="c1"># Call the post-processing tool and enforce a strict metric schema.</span>
+        <span class="c1"># For integration with AsyncSimOptAgent, postprocess tools must return:</span>
+        <span class="c1">#   {"metric": &lt;numeric&gt;, ...}</span>
+        <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"PATH_TO_OUTPUT"</span><span class="p">:</span> <span class="n">job_info</span><span class="o">.</span><span class="n">run_dir</span><span class="p">,</span>
+            <span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">:</span> <span class="n">job_info</span><span class="o">.</span><span class="n">sim_output_file</span><span class="p">,</span>
+        <span class="p">}</span>
+
+        <span class="c1"># Add any explicit overrides.</span>
+        <span class="k">if</span> <span class="n">post_args</span><span class="p">:</span>
+            <span class="n">kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">post_args</span><span class="p">)</span>
+
+        <span class="c1"># Probe args_schema to see if the tool supports optional knobs like</span>
+        <span class="c1"># analysis_type or return_numeric; only pass them when declared.</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">postprocess_tool</span><span class="p">,</span> <span class="s2">"args_schema"</span><span class="p">):</span>
+            <span class="n">fields</span> <span class="o">=</span> <span class="n">_field_list_from_args_schema</span><span class="p">(</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">postprocess_tool</span><span class="p">,</span> <span class="s2">"args_schema"</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">field_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">field</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">}</span>
+            <span class="k">if</span> <span class="s2">"analysis_type"</span> <span class="ow">in</span> <span class="n">field_names</span><span class="p">:</span>
+                <span class="n">kwargs</span><span class="p">[</span><span class="s2">"analysis_type"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"detailed"</span>  <span class="c1"># Default to detailed analysis</span>
+            <span class="k">if</span> <span class="s2">"return_numeric"</span> <span class="ow">in</span> <span class="n">field_names</span><span class="p">:</span>
+                <span class="n">kwargs</span><span class="p">[</span><span class="s2">"return_numeric"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># Hint: return a scalar metric</span>
+
+        <span class="c1"># Always invoke the tool, even when it declares no args_schema.</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">postprocess_tool</span><span class="o">.</span><span class="n">invoke</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="s2">"metric"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"metric"</span><span class="p">],</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Postprocess returned no numeric 'metric'"</span><span class="p">)</span>
+
+        <span class="n">metric_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"metric"</span><span class="p">])</span>
+        <span class="c1"># Reject non-finite metrics: the Bayesian optimization GP cannot use</span>
+        <span class="c1"># NaN or Inf. These are classified as METRIC_FAIL by the caller.</span>
+        <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">metric_val</span><span class="p">)</span> <span class="ow">or</span> <span class="n">math</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">metric_val</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Metric non-finite: metric=</span><span class="si">{</span><span class="n">metric_val</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="n">result</span><span class="p">[</span><span class="s2">"metric"</span><span class="p">]</span> <span class="o">=</span> <span class="n">metric_val</span>
+        <span class="n">job_info</span><span class="o">.</span><span class="n">metric_value</span> <span class="o">=</span> <span class="n">metric_val</span>
+
+        <span class="c1"># Add job info to the returned payload for convenience.</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"job_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_id</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">value</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"run_dir"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">run_dir</span>
+
+        <span class="c1"># Persist updated metric value.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="n">result</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.start_job_monitor">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.start_job_monitor">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">start_job_monitor</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">check_status_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">post_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Start the background job monitoring task.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_monitor_jobs</span><span class="p">(</span><span class="n">check_status_args</span><span class="p">,</span> <span class="n">post_args</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Job monitor started"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.stop_job_monitor">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.stop_job_monitor">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop_job_monitor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Stop the background job monitoring task.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span>
+            <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
+                <span class="k">pass</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_job_monitor_task</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Job monitor stopped"</span><span class="p">)</span></div>
+
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_monitor_jobs</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">check_status_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">post_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Background task to monitor job status and process completed jobs.</span>
+
+<span class="sd">        Note: Internal coroutine used by the job monitor; not LLM-invocable.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Job monitor started"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+                <span class="c1"># Check all active jobs</span>
+                <span class="k">for</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
+                    <span class="n">job_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span>
+
+                    <span class="c1"># Check job status</span>
+                    <span class="n">status</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">check_job_status</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">check_status_args</span><span class="p">)</span>
+
+                    <span class="c1"># If job is complete, process it</span>
+                    <span class="k">if</span> <span class="n">status</span><span class="o">.</span><span class="n">is_terminal</span><span class="p">():</span>
+                        <span class="c1"># Post-processing:</span>
+                        <span class="c1"># - Only run if job completed successfully and a preferred</span>
+                        <span class="c1">#   postprocess tool was provided.</span>
+                        <span class="c1"># - Runs in-band inside the monitor loop; keep tools fast.</span>
+                        <span class="c1"># - Any metric extracted is recorded on JobInfo.metric_value.</span>
+                        <span class="k">if</span> <span class="p">(</span>
+                            <span class="n">status</span> <span class="o">==</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">COMPLETED</span>
+                            <span class="ow">and</span> <span class="n">job_info</span><span class="o">.</span><span class="n">postprocess_tool_name</span>
+                        <span class="p">):</span>
+                            <span class="k">try</span><span class="p">:</span>
+                                <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">postprocess_job</span><span class="p">(</span>
+                                    <span class="n">job_id</span><span class="p">,</span>
+                                    <span class="n">post_args</span><span class="o">=</span><span class="n">post_args</span><span class="p">,</span>
+                                <span class="p">)</span>
+                                <span class="n">job_info</span><span class="o">.</span><span class="n">metric_value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"metric"</span><span class="p">])</span>
+                            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                                <span class="c1"># Postprocess failed, returned no usable metric,</span>
+                                <span class="c1"># or produced a non-finite value the GP cannot</span>
+                                <span class="c1"># use. Record METRIC_FAIL with the specific</span>
+                                <span class="c1"># reason for later debugging.</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                                    <span class="sa">f</span><span class="s2">"Error post-processing job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+                                <span class="p">)</span>
+                                <span class="n">job_info</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">METRIC_FAIL</span>
+                                <span class="n">job_info</span><span class="o">.</span><span class="n">metric_value</span> <span class="o">=</span> <span class="kc">None</span>
+                                <span class="n">job_info</span><span class="o">.</span><span class="n">error_message</span> <span class="o">=</span> <span class="p">(</span>
+                                    <span class="sa">f</span><span class="s2">"Postprocess exception: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+                                    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">))</span>
+                                    <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+                                <span class="p">)</span>
+
+                        <span class="c1"># Transition job to completed:</span>
+                        <span class="c1"># - Move JobInfo from _active_jobs to _completed_jobs.</span>
+                        <span class="c1"># - Persist registry immediately to survive restarts.</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span>
+                        <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span>
+
+                        <span class="c1"># Save job registry</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span>
+
+                        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> completed with status </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+                <span class="c1"># If no active jobs, exit loop</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"No active jobs, stopping monitor"</span><span class="p">)</span>
+                    <span class="k">break</span>
+
+                <span class="c1"># Wait before checking again</span>
+                <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">poll_interval</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Job monitor cancelled"</span><span class="p">)</span>
+            <span class="k">raise</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error in job monitor: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">raise</span>
+
+<div class="viewcode-block" id="AsyncSimAgent.submit_batch_jobs">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.submit_batch_jobs">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">submit_batch_jobs</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">setup_tool_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">param_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">run_dir_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"batch_run"</span><span class="p">,</span>
+        <span class="n">postprocess_tool_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Submit a batch of jobs with different parameters.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            setup_tool_name: Name of the setup tool to use</span>
+<span class="sd">            param_list: List of parameter dictionaries for each job</span>
+<span class="sd">            run_dir_prefix: Prefix for run directories</span>
+<span class="sd">            postprocess_tool_name: Name of post-processing tool to use when jobs</span>
+<span class="sd">                complete</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            List of job IDs for the submitted jobs</span>
+<span class="sd">        """</span>
+        <span class="n">job_ids</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="c1"># Submit each job with a unique run directory</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">params</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">param_list</span><span class="p">):</span>
+            <span class="n">run_dir</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run_dir_prefix</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">"</span>
+
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">job_id</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">submit_job</span><span class="p">(</span>
+                    <span class="n">setup_tool_name</span><span class="o">=</span><span class="n">setup_tool_name</span><span class="p">,</span>
+                    <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+                    <span class="n">run_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">,</span>
+                    <span class="n">postprocess_tool_name</span><span class="o">=</span><span class="n">postprocess_tool_name</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">job_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+
+                <span class="c1"># Limit concurrent jobs if needed</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">job_ids</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_concurrent_jobs</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Reached max concurrent jobs (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_concurrent_jobs</span><span class="si">}</span><span class="s2">), "</span>
+                        <span class="s2">"waiting..."</span>
+                    <span class="p">)</span>
+                    <span class="c1"># Wait for at least one job to complete</span>
+                    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_concurrent_jobs</span><span class="p">:</span>
+                        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">poll_interval</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error submitting job </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">job_ids</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.wait_for_jobs">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.wait_for_jobs">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">wait_for_jobs</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">job_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">JobStatus</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Wait for a list of jobs to complete.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_ids: List of job IDs to wait for</span>
+<span class="sd">            timeout: Maximum time to wait in seconds (None for no timeout)</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary mapping job IDs to their final status</span>
+<span class="sd">        """</span>
+        <span class="c1"># Start time for timeout calculation</span>
+        <span class="n">start_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+
+        <span class="c1"># Ensure job monitor is running</span>
+        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_job_monitor</span><span class="p">()</span>
+
+        <span class="c1"># Initialize result dictionary</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="p">{</span><span class="n">job_id</span><span class="p">:</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">UNKNOWN</span> <span class="k">for</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="n">job_ids</span><span class="p">}</span>
+
+        <span class="c1"># Wait for all jobs to complete or timeout</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="c1"># Check if all jobs are complete</span>
+            <span class="n">all_complete</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">for</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="n">job_ids</span><span class="p">:</span>
+                <span class="c1"># Get current status</span>
+                <span class="n">job_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_job_info</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">job_info</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">result</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">UNKNOWN</span>
+                    <span class="k">continue</span>
+
+                <span class="n">result</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span>
+
+                <span class="c1"># If job is not in a terminal state, we're not done</span>
+                <span class="k">if</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span>
+                    <span class="n">JobStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">,</span>
+                    <span class="n">JobStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">,</span>
+                    <span class="n">JobStatus</span><span class="o">.</span><span class="n">CANCELLED</span><span class="p">,</span>
+                <span class="p">]:</span>
+                    <span class="n">all_complete</span> <span class="o">=</span> <span class="kc">False</span>
+
+            <span class="c1"># If all jobs are complete, we're done</span>
+            <span class="k">if</span> <span class="n">all_complete</span><span class="p">:</span>
+                <span class="k">break</span>
+
+            <span class="c1"># Check for timeout</span>
+            <span class="k">if</span> <span class="n">timeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">start_time</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">timeout</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Timeout waiting for jobs: </span><span class="si">{</span><span class="n">job_ids</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">break</span>
+
+            <span class="c1"># Wait before checking again</span>
+            <span class="c1"># Check more frequently when waiting</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">poll_interval</span><span class="p">))</span>
+
+        <span class="k">return</span> <span class="n">result</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.get_job_info">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.get_job_info">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_job_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">JobInfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get information about a job.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_id: ID of the job to get information for</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            JobInfo object or None if job not found</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.list_active_jobs">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.list_active_jobs">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">list_active_jobs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""List IDs of all active jobs.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.list_completed_jobs">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.list_completed_jobs">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">list_completed_jobs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""List IDs of all completed jobs.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.cancel_job">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.cancel_job">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cancel_job</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"user"</span><span class="p">,</span>
+        <span class="n">check_status_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Cancel a running job (scheduler action + optimistic local mark).</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        This performs a real cancellation in two phases:</span>
+
+<span class="sd">        1. **Scheduler action.** If a ``cancel_tool`` was configured it is</span>
+<span class="sd">           invoked with ``job_id`` (plus any opportunistic optional args it</span>
+<span class="sd">           declares, e.g. ``PATH_TO_OUTPUT`` / ``SIM_OUTPUT_FILE``). Otherwise</span>
+<span class="sd">           the built-in :meth:`_scancel_fallback` issues ``scancel`` when it is</span>
+<span class="sd">           discoverable on PATH. Failures are logged, not raised, because</span>
+<span class="sd">           cancellation is best-effort and idempotent.</span>
+<span class="sd">        2. **Optimistic local mark.** The job is marked ``CANCELLED`` locally</span>
+<span class="sd">           and moved from the active set to the completed set, recording</span>
+<span class="sd">           ``reason`` on the :class:`JobInfo`. Reconciliation with the actual</span>
+<span class="sd">           scheduler state is handled by the existing monitor poll:</span>
+<span class="sd">           :meth:`check_job_status` returns early for terminal states, so this</span>
+<span class="sd">           optimistic mark sticks unless the scheduler already reported a</span>
+<span class="sd">           different terminal state first.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_id: ID of the job to cancel.</span>
+<span class="sd">            reason: Why the job is being cancelled. Persisted on the JobInfo so</span>
+<span class="sd">                resume logic can distinguish user-initiated stops (``"user"``,</span>
+<span class="sd">                not resubmitted) from orchestrator walltime shutdowns</span>
+<span class="sd">                (``"orchestrator_walltime"``, resubmitted). Defaults to</span>
+<span class="sd">                ``"user"`` for backward compatibility with older callers.</span>
+<span class="sd">            check_status_args: Optional extra kwargs (e.g. from YAML) that a</span>
+<span class="sd">                cancel tool may need; only keys the tool actually declares are</span>
+<span class="sd">                forwarded.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            True if the job was cancelled or already finished, False if the</span>
+<span class="sd">            job_id is unknown.</span>
+<span class="sd">        """</span>
+        <span class="n">job_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_job_info</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">job_info</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> not found"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="c1"># If already in a terminal state, nothing to do. We do NOT issue a</span>
+        <span class="c1"># scheduler cancel in this case (the job is already done/cancelled).</span>
+        <span class="k">if</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">is_terminal</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">True</span>
+
+        <span class="c1"># Phase 1: issue the scheduler-level cancellation (best-effort).</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_issue_cancel</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job_info</span><span class="p">,</span> <span class="n">check_status_args</span><span class="p">)</span>
+
+        <span class="c1"># Phase 2: optimistically record the cancellation locally. Do this even</span>
+        <span class="c1"># if the scheduler action failed/was unavailable, so local state stays</span>
+        <span class="c1"># consistent with the user's/orchestrator's intent; the monitor poll</span>
+        <span class="c1"># reconciles against the real scheduler state.</span>
+        <span class="n">job_info</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">JobStatus</span><span class="o">.</span><span class="n">CANCELLED</span>
+        <span class="n">job_info</span><span class="o">.</span><span class="n">end_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="n">job_info</span><span class="o">.</span><span class="n">cancel_reason</span> <span class="o">=</span> <span class="n">reason</span>
+        <span class="k">if</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span>
+            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_jobs</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Marked job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> as CANCELLED (reason=</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_issue_cancel</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">job_info</span><span class="p">:</span> <span class="n">JobInfo</span><span class="p">,</span>
+        <span class="n">check_status_args</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Issue the scheduler-level cancellation for a job (best-effort).</span>
+
+<span class="sd">        Dispatches to the configured ``cancel_tool`` if present, otherwise to</span>
+<span class="sd">        the built-in SLURM :meth:`_scancel_fallback`. All exceptions are caught</span>
+<span class="sd">        and logged; cancellation must never raise from here because callers</span>
+<span class="sd">        proceed to optimistically mark local state regardless.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_id: Scheduler job id to cancel.</span>
+<span class="sd">            job_info: The tracked JobInfo (used to supply optional context args</span>
+<span class="sd">                such as ``PATH_TO_OUTPUT`` / ``SIM_OUTPUT_FILE`` when the tool</span>
+<span class="sd">                declares them).</span>
+<span class="sd">            check_status_args: Optional extra kwargs to forward when declared.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="c1"># Build kwargs starting with the always-required job_id.</span>
+                <span class="n">cancel_kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"job_id"</span><span class="p">:</span> <span class="n">job_id</span><span class="p">}</span>
+
+                <span class="c1"># Opportunistically pass optional context args when the tool's</span>
+                <span class="c1"># args_schema declares them. This mirrors the submit_tool</span>
+                <span class="c1"># SIM_OUTPUT_FILE probing pattern and supports non-SLURM</span>
+                <span class="c1"># environments (e.g. a frontend cancel tool reading a PID file</span>
+                <span class="c1"># under PATH_TO_OUTPUT).</span>
+                <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span><span class="p">,</span> <span class="s2">"args_schema"</span><span class="p">):</span>
+                    <span class="n">fields</span> <span class="o">=</span> <span class="n">_field_list_from_args_schema</span><span class="p">(</span>
+                        <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span><span class="p">,</span> <span class="s2">"args_schema"</span><span class="p">)</span>
+                    <span class="p">)</span>
+                    <span class="n">field_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">field</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">}</span>
+                    <span class="k">if</span> <span class="s2">"PATH_TO_OUTPUT"</span> <span class="ow">in</span> <span class="n">field_names</span><span class="p">:</span>
+                        <span class="n">cancel_kwargs</span><span class="p">[</span><span class="s2">"PATH_TO_OUTPUT"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">run_dir</span>
+                    <span class="k">if</span> <span class="s2">"SIM_OUTPUT_FILE"</span> <span class="ow">in</span> <span class="n">field_names</span><span class="p">:</span>
+                        <span class="n">cancel_kwargs</span><span class="p">[</span><span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">]</span> <span class="o">=</span> <span class="n">job_info</span><span class="o">.</span><span class="n">sim_output_file</span>
+                    <span class="c1"># Forward any explicitly-provided extra args the tool</span>
+                    <span class="c1"># declares (without overriding what we already set).</span>
+                    <span class="k">if</span> <span class="n">check_status_args</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">check_status_args</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">check_status_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                            <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">field_names</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cancel_kwargs</span><span class="p">:</span>
+                                <span class="n">cancel_kwargs</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">_cancel_tool</span><span class="o">.</span><span class="n">invoke</span><span class="p">(</span><span class="n">cancel_kwargs</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Invoked cancel tool '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_cancel_name</span><span class="si">}</span><span class="s2">' for job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># No explicit cancel tool: attempt the built-in SLURM fallback.</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_scancel_fallback</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="c1"># Best-effort: log and continue to local bookkeeping.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Scheduler cancel for job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_scancel_fallback</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Built-in SLURM ``scancel`` fallback used when no cancel tool exists.</span>
+
+<span class="sd">        Guarded so non-SLURM environments are unaffected: only runs ``scancel``</span>
+<span class="sd">        when it is discoverable via :func:`shutil.which`. If ``scancel`` is not</span>
+<span class="sd">        found, logs a clear warning and returns ``False`` (the caller then</span>
+<span class="sd">        proceeds with local-only bookkeeping). ``scancel`` is idempotent, so a</span>
+<span class="sd">        non-zero return code (e.g. an already-finished job) is treated as</span>
+<span class="sd">        best-effort success rather than an error.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            job_id: Scheduler job id to cancel.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            True if a ``scancel`` process was launched (regardless of its exit</span>
+<span class="sd">            code), False if ``scancel`` was not available on PATH.</span>
+<span class="sd">        """</span>
+        <span class="n">scancel_path</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"scancel"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">scancel_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"scancel not found on PATH; performing local-only cancellation "</span>
+                <span class="sa">f</span><span class="s2">"for job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">. Supply a cancel_tool for non-SLURM "</span>
+                <span class="s2">"schedulers."</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="n">scancel_path</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">job_id</span><span class="p">)],</span>
+                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># Not fatal: scancel is idempotent; the job may already be gone.</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"scancel </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"(treated as best-effort): </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"scancel </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> succeeded"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"scancel </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> raised: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+<div class="viewcode-block" id="AsyncSimAgent.list_setup_failures">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.list_setup_failures">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">list_setup_failures</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">JobInfo</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""List all jobs that failed during setup or submission.</span>
+
+<span class="sd">        Returns jobs from the completed registry whose status is SETUP_FAIL</span>
+<span class="sd">        or SUBMIT_FAIL.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            List of JobInfo objects for setup/submit failures</span>
+<span class="sd">        """</span>
+        <span class="n">failures</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">job_info</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_completed_jobs</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">job_info</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="n">JobStatus</span><span class="o">.</span><span class="n">SETUP_FAIL</span><span class="p">,</span>
+                <span class="n">JobStatus</span><span class="o">.</span><span class="n">SUBMIT_FAIL</span><span class="p">,</span>
+            <span class="p">):</span>
+                <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">job_info</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">failures</span></div>
+
+
+<div class="viewcode-block" id="AsyncSimAgent.cleanup">
+<a class="viewcode-back" href="../../../api.html#smaug.agents.async_simagent.AsyncSimAgent.cleanup">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cleanup</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Clean up resources and save job registry.</span>
+
+<span class="sd">        Note: Programmatic API only. Not invocable by a prompt-based LLM</span>
+<span class="sd">        agent.</span>
+<span class="sd">        """</span>
+        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_job_monitor</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_job_registry</span><span class="p">()</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

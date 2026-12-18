@@ -1,0 +1,243 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toolpack Configuration &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Running Tools in a Separate Python Environment" href="bridge.html" />
+    <link rel="prev" title="Tool Interface" href="tool_interface.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Toolpack Configuration</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#schema">Schema</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#field-reference">Field reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#tool-references">Tool references</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#loading-a-toolpack-programmatically">Loading a toolpack programmatically</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#deprecated-slurm-orchestrator">Deprecated: <code class="docutils literal notranslate"><span class="pre">slurm_orchestrator</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Toolpack Configuration</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/toolpack.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="toolpack-configuration">
+<h1>Toolpack Configuration<a class="headerlink" href="#toolpack-configuration" title="Link to this heading"></a></h1>
+<p>A <strong>toolpack</strong> is a YAML file that declares your simulation tools and the
+<code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code> defaults. It is loaded by <code class="docutils literal notranslate"><span class="pre">smaug.toolpack.load_toolpack</span></code>, which
+resolves and validates each tool reference and produces a <code class="docutils literal notranslate"><span class="pre">ToolpackResolved</span></code>
+object. That object’s <code class="docutils literal notranslate"><span class="pre">create_async_simagent()</span></code> method instantiates a configured
+<code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code>.</p>
+<section id="schema">
+<h2>Schema<a class="headerlink" href="#schema" title="Link to this heading"></a></h2>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">workspace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./my_workspace</span><span class="w">          </span><span class="c1"># base workspace directory</span>
+<span class="nt">sim_agent</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">workspace_subdir</span><span class="p">:</span><span class="w"> </span><span class="s">"."</span><span class="w">            </span><span class="c1"># always "." for optimization runs</span>
+<span class="w">  </span><span class="nt">poll_interval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span><span class="w">                </span><span class="c1"># seconds between background status polls</span>
+<span class="w">  </span><span class="nt">default_deck_filename</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">input.in</span><span class="w">  </span><span class="c1"># default input-deck filename</span>
+<span class="w">  </span><span class="nt">default_output_filename</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sim.output</span><span class="w">  </span><span class="c1"># default simulation output / marker</span>
+<span class="nt">tools</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">setup</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_pkg.mod:setup_fn</span><span class="w">       </span><span class="c1"># exactly one setup tool</span>
+<span class="w">  </span><span class="nt">submit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_pkg.mod:submit_fn</span><span class="w">     </span><span class="c1"># exactly one submit tool</span>
+<span class="w">  </span><span class="nt">job_status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_pkg.mod:status_fn</span><span class="w"> </span><span class="c1"># exactly one job-status tool</span>
+<span class="w">  </span><span class="nt">postprocess</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_pkg.mod:postprocess_fn</span><span class="w">  </span><span class="c1"># exactly one (see note below)</span>
+<span class="w">  </span><span class="nt">cancel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_pkg.mod:cancel_fn</span><span class="w">     </span><span class="c1"># optional</span>
+</pre></div>
+</div>
+</section>
+<section id="field-reference">
+<h2>Field reference<a class="headerlink" href="#field-reference" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">version</span></code></p></td>
+<td><p>Toolpack schema version (currently <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">workspace</span></code></p></td>
+<td><p>Base directory for the agent’s run directories.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sim_agent.workspace_subdir</span></code></p></td>
+<td><p>Subdirectory under <code class="docutils literal notranslate"><span class="pre">workspace</span></code>; use <code class="docutils literal notranslate"><span class="pre">&quot;.&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sim_agent.poll_interval</span></code></p></td>
+<td><p>Background monitor poll interval, in seconds.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sim_agent.default_deck_filename</span></code></p></td>
+<td><p>Default input-deck filename.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sim_agent.default_output_filename</span></code></p></td>
+<td><p>Default output / completion-marker filename.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tools.setup</span></code></p></td>
+<td><p>Dotted reference to the setup tool.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tools.submit</span></code></p></td>
+<td><p>Dotted reference to the submit tool.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tools.job_status</span></code></p></td>
+<td><p>Dotted reference to the job-status tool.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tools.postprocess</span></code></p></td>
+<td><p>Reference to the postprocess tool (a single ref, <strong>not</strong> a list).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tools.cancel</span></code></p></td>
+<td><p>Optional cancel tool reference.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>At the toolpack-loader level <code class="docutils literal notranslate"><span class="pre">postprocess</span></code> may be omitted (an <code class="docutils literal notranslate"><span class="pre">AsyncSimAgent</span></code>
+can manage jobs without extracting a metric). For <strong>optimization</strong>, however, a
+postprocess tool is effectively required: <code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent.start_run</span></code> raises a
+<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> if no postprocess tool is available, because a trial only counts
+toward the evaluation budget when a numeric <code class="docutils literal notranslate"><span class="pre">metric</span></code> is obtained (see
+<a class="reference internal" href="tool_interface.html"><span class="doc">Tool Interface</span></a>). In practice, always declare exactly one <code class="docutils literal notranslate"><span class="pre">postprocess</span></code>
+tool for optimization runs.</p>
+</div>
+</section>
+<section id="tool-references">
+<h2>Tool references<a class="headerlink" href="#tool-references" title="Link to this heading"></a></h2>
+<p>Tool references use the form <code class="docutils literal notranslate"><span class="pre">module.submodule:function_name</span></code>. Both <code class="docutils literal notranslate"><span class="pre">module:attr</span></code>
+and <code class="docutils literal notranslate"><span class="pre">module.attr</span></code> forms are accepted (resolved by <code class="docutils literal notranslate"><span class="pre">smaug.toolpack._import_ref</span></code>).</p>
+</section>
+<section id="loading-a-toolpack-programmatically">
+<h2>Loading a toolpack programmatically<a class="headerlink" href="#loading-a-toolpack-programmatically" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">smaug.toolpack</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_toolpack</span>
+
+<span class="n">tp</span> <span class="o">=</span> <span class="n">load_toolpack</span><span class="p">(</span><span class="s2">"my_tools.yaml"</span><span class="p">)</span>  <span class="c1"># -&gt; ToolpackResolved</span>
+<span class="n">agent</span> <span class="o">=</span> <span class="n">tp</span><span class="o">.</span><span class="n">create_async_simagent</span><span class="p">()</span>  <span class="c1"># -&gt; AsyncSimAgent</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">load_toolpack</span></code> imports each referenced tool, verifies it is <code class="docutils literal notranslate"><span class="pre">&#64;tool</span></code>-decorated,
+and checks that it declares the standard arguments required for its role (see
+<a class="reference internal" href="tool_interface.html"><span class="doc">Tool Interface</span></a>). Any import or validation error is reported immediately so
+misconfigured toolpacks fail fast.</p>
+</section>
+<section id="deprecated-slurm-orchestrator">
+<span id="deprecated-slurm_orchestrator"></span><h2>Deprecated: <code class="docutils literal notranslate"><span class="pre">slurm_orchestrator</span></code><a class="headerlink" href="#deprecated-slurm-orchestrator" title="Link to this heading"></a></h2>
+<p>Older toolpack examples included a <code class="docutils literal notranslate"><span class="pre">slurm_orchestrator</span></code> block. <strong>It is deprecated
+and should be omitted.</strong> Backend/sbatch submission is configured separately via a
+<code class="docutils literal notranslate"><span class="pre">submit_opt.yaml</span></code> file passed to <code class="docutils literal notranslate"><span class="pre">smaug</span> <span class="pre">submit-backend</span></code> (see <a class="reference internal" href="cli.html"><span class="doc">Command-Line Interface</span></a>).</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="tool_interface.html" class="btn btn-neutral float-left" title="Tool Interface" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="bridge.html" class="btn btn-neutral float-right" title="Running Tools in a Separate Python Environment" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
