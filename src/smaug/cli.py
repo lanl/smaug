@@ -95,10 +95,13 @@ def cmd_submit_backend(ns: argparse.Namespace) -> int:
 
     # Extract parameters
     run_prefix = rs.get("run_prefix", "async_opt")
-    setup_tool_name = str(rs.get("setup_tool_name"))
-    if not setup_tool_name:
+    # Validate the raw value before converting: str(None) would turn a missing
+    # key into the truthy string "None" and skip this check.
+    raw_setup_tool = rs.get("setup_tool_name")
+    if not isinstance(raw_setup_tool, str) or not raw_setup_tool.strip():
         print("Error: run spec missing 'setup_tool_name'")
         return 2
+    setup_tool_name = raw_setup_tool.strip()
     tick_seconds = float(rs.get("tick_seconds", 15.0))
 
     # Prepare run directory (creates it, writes configs)

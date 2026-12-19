@@ -1575,16 +1575,32 @@ class AsyncSimOptAgent:
         # persists to the run's `opt-<TIMESTAMP>` registry (the owning agent's
         # current `job_registry_path`), which is where all of this run's job state
         # lives.
-        for tr in run.trials:
+        owning = run.owning_agent
+        # Iterate over a snapshot: the orchestration thread may still be
+        # registering trials while a stop is handled on the main thread.
+        for tr in list(run.trials):
             if tr.job_id and tr.status in ("PENDING", "RUNNING"):
                 try:
-                    await run.owning_agent.cancel_job(tr.job_id, reason=reason)
+                    await owning.cancel_job(tr.job_id, reason=reason)
                     # Reflect the cancellation on the in-memory trial record so
                     # this session's resume gating sees the correct reason.
                     tr.status = "CANCELLED"
                     tr.cancel_reason = reason
-                except Exception:
-                    pass
+                except Exception as e:
+                    self.logger.warning(f"Failed to cancel job {tr.job_id}: {e}")
+
+        # Also cancel jobs that are active in the registry but have no trial
+        # record yet. `_submit_one` registers the TrialRecord only after
+        # `submit_job` has launched the job, so a stop landing in between would
+        # otherwise miss it and leave it running after the orchestrator exits.
+        # `cancel_job` records the reason on the JobInfo, and resume rebuilds
+        # trial state from the registry, so the job is resubmitted (or not)
+        # exactly like a tracked one.
+        for job_id in owning.list_active_jobs():
+            try:
+                await owning.cancel_job(job_id, reason=reason)
+            except Exception as e:
+                self.logger.warning(f"Failed to cancel job {job_id}: {e}")
 
     def merge_run_specs(
         self,

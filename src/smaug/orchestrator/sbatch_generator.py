@@ -74,6 +74,13 @@ def load_submit_config(path: str) -> dict:
         if key not in config:
             config[key] = default_val
 
+    # An optional list/mapping key left empty in YAML (e.g. ``module_loads:``
+    # followed only by commented-out items, as in the shipped examples) parses
+    # as null. Treat that as "none" rather than rejecting it as the wrong type.
+    for key, empty in (("module_loads", []), ("env_vars", {})):
+        if config[key] is None:
+            config[key] = empty
+
     # Validate types
     if not isinstance(config["nodes"], int) or config["nodes"] < 1:
         raise ValueError("'nodes' must be a positive integer")

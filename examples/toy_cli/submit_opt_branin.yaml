@@ -20,7 +20,8 @@ mem: "4G"  # Memory per node (default: 4G)
 # Environment setup (optional)
 # python_executable: /path/to/python  # Python to use (default: sys.executable)
 # conda_env: smaug_env  # Conda environment to activate (uncomment if using conda)
-module_loads:  # Modules to load before running (uncomment and adjust for your system)
+module_loads: []  # Modules to load before running. To use, replace [] with
+  # a list for your system, e.g.:
   # - python/3.11
   # - gcc/11.2.0
 env_vars:  # Environment variables to export

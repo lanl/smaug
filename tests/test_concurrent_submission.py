@@ -10,9 +10,10 @@ These verify the concurrency work added to the submission path:
 - Submission concurrency is bounded by ``_submit_semaphore``, which is sized to
   the run's ``max_concurrent_jobs`` (poolsize).
 
-The tests use real LangChain ``@tool`` stubs whose setup tool sleeps, so wall
-clock time and an observed peak-concurrency counter can distinguish concurrent
-from serial execution without a real scheduler.
+The tests use real LangChain ``@tool`` stubs whose setup tool sleeps while an
+in-tool peak-concurrency counter records how many setups are in flight, which
+distinguishes concurrent from serial execution without a real scheduler. Wall
+time is deliberately not asserted: it is unreliable on shared CI runners.
 """
 
 import asyncio
@@ -136,7 +137,7 @@ def test_setup_job_offloads_blocking_invoke_to_thread() -> None:
 
     A single setup_job call must not run on the event loop thread's blocking
     path in a way that prevents other loop work; more concretely, two setup_job
-    calls gathered together should overlap (elapsed ~ one setup, not two).
+    calls gathered together should overlap (both in flight at once).
     """
     _reset_counters()
     with tempfile.TemporaryDirectory() as tmp:
@@ -150,12 +151,13 @@ def test_setup_job_offloads_blocking_invoke_to_thread() -> None:
                 agent.setup_job(_setup_slow.name, {}, run_dir=d2),
             )
 
-        t0 = time.monotonic()
         asyncio.run(_two_setups())
-        elapsed = time.monotonic() - t0
 
-        # Serial would be ~2 * _SETUP_SLEEP_S; concurrent ~ 1 * _SETUP_SLEEP_S.
-        assert elapsed < 1.8 * _SETUP_SLEEP_S
+        # Overlap is proven by the in-tool concurrency counter, not wall time:
+        # it only rises while a setup is inside its sleep, so a peak of 2 means
+        # both ran at once. Elapsed-time bounds are flaky on shared CI runners,
+        # where scheduling and thread-pool startup can exceed even the serial
+        # time.
         assert _peak_setups >= 2
 
 
@@ -176,22 +178,20 @@ def test_submit_sobol_batch_is_concurrent() -> None:
         n = 4
         run = _make_run(opt, max_concurrent_jobs=n)
 
-        async def _go() -> float:
+        async def _go() -> None:
             # Semaphore is normally created in _orchestrate_run; set it here for
             # the isolated batch call.
             opt._submit_semaphore = asyncio.Semaphore(run.max_concurrent_jobs)
             sobol = SobolEngine(dimension=run.codec.dim, scramble=True)
-            t0 = time.monotonic()
             await opt._submit_sobol_batch(run, sobol, n, n)
-            return time.monotonic() - t0
 
-        elapsed = asyncio.run(_go())
+        asyncio.run(_go())
 
         # All n trials submitted successfully.
         assert len(run.trials) == n
         assert all(t.status == "PENDING" for t in run.trials)
-        # Concurrent: elapsed well under serial n * sleep; peak concurrency == n.
-        assert elapsed < (n * _SETUP_SLEEP_S) * 0.7
+        # Concurrent: all n setups were in flight at once. Wall time is not
+        # asserted (see test_setup_job_offloads_blocking_invoke_to_thread).
         assert _peak_setups == n
 
 

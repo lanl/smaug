@@ -25,6 +25,7 @@ Typical workflow:
 
 import os
 import asyncio
+import threading
 import json
 import time
 import math
@@ -81,6 +82,10 @@ FAILURE_STATUSES = frozenset(
 TERMINAL_STATUSES = frozenset(
     {JobStatus.COMPLETED, JobStatus.CANCELLED} | set(FAILURE_STATUSES)
 )
+
+# Attribute set on the console handler AsyncSimAgent attaches to its logger, so
+# repeated construction can tell whether SMAUG's handler is already present.
+_SMAUG_HANDLER_ATTR = "_smaug_handler"
 
 
 @dataclass
@@ -213,6 +218,13 @@ class AsyncSimAgent:
         # created on first use because the event loop may not exist at __init__
         # time (see _get_registry_lock).
         self._registry_lock: asyncio.Lock | None = None
+        # Guards the job maps and status transitions *across threads*. The stop
+        # path (cancel_all_jobs -> cancel_job) runs on the runner's main thread
+        # while the job monitor runs on the orchestration thread's event loop;
+        # an asyncio.Lock cannot coordinate those. Held only for short in-memory
+        # steps, never across a tool call or an await. Reentrant so a locked
+        # section may call helpers (e.g. get_job_info) that also take it.
+        self._state_lock = threading.RLock()
 
         # Setup tool
         # - Validate the provided setup tool is @tool-decorated so it exposes
@@ -313,14 +325,20 @@ class AsyncSimAgent:
         # Load existing job registry if available
         self._load_job_registry()
 
-        # Logger setup
+        # Logger setup. The "AsyncSimAgent" logger is process-global, so attach
+        # SMAUG's console handler only once: adding one per instance printed
+        # every record once per agent ever created, and left handlers bound to
+        # stale (e.g. closed) streams. The marker attribute identifies our
+        # handler, so handlers configured by the application are left alone.
         self.logger = logging.getLogger("AsyncSimAgent")
-        handler = logging.StreamHandler()
-        formatter = logging.Formatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-        )
-        handler.setFormatter(formatter)
-        self.logger.addHandler(handler)
+        if not any(getattr(h, _SMAUG_HANDLER_ATTR, False) for h in self.logger.handlers):
+            handler = logging.StreamHandler()
+            formatter = logging.Formatter(
+                "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+            )
+            handler.setFormatter(formatter)
+            setattr(handler, _SMAUG_HANDLER_ATTR, True)
+            self.logger.addHandler(handler)
         self.logger.setLevel(logging.INFO)
 
     def get_tool_registry(self) -> dict[str, dict[str, object]]:
@@ -505,20 +523,23 @@ class AsyncSimAgent:
                     "cancel_reason": ji.cancel_reason,
                 }
 
-            data = {
-                "version": 1,
-                "workspace": os.path.abspath(self.workspace),
-                "timestamp": time.time(),
-                "active_jobs": {
-                    jid: _ji_to_dict(ji) for jid, ji in self._active_jobs.items()
-                },
-                "completed_jobs": {
-                    jid: _ji_to_dict(ji) for jid, ji in self._completed_jobs.items()
-                },
-            }
-
-            with open(self.job_registry_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
+            # Snapshot *and* write under the state lock: another thread may be
+            # inserting or moving jobs, and two unsynchronized writers could
+            # interleave into a corrupt file. The write is small and fast.
+            with self._state_lock:
+                data = {
+                    "version": 1,
+                    "workspace": os.path.abspath(self.workspace),
+                    "timestamp": time.time(),
+                    "active_jobs": {
+                        jid: _ji_to_dict(ji) for jid, ji in self._active_jobs.items()
+                    },
+                    "completed_jobs": {
+                        jid: _ji_to_dict(ji) for jid, ji in self._completed_jobs.items()
+                    },
+                }
+                with open(self.job_registry_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
 
         except Exception as e:
             logging.getLogger("AsyncSimAgent").warning(
@@ -740,7 +761,8 @@ class AsyncSimAgent:
             )
 
             # Add directly to completed jobs (it's already terminal)
-            self._completed_jobs[synthetic_job_id] = job_info
+            with self._state_lock:
+                self._completed_jobs[synthetic_job_id] = job_info
 
             # Save job registry to persist the failure. Guard the write so
             # concurrent submissions cannot corrupt the registry file.
@@ -799,7 +821,8 @@ class AsyncSimAgent:
                 end_time=time.time(),
             )
 
-            self._completed_jobs[synthetic_job_id] = job_info
+            with self._state_lock:
+                self._completed_jobs[synthetic_job_id] = job_info
             async with self._get_registry_lock():
                 self._save_job_registry()
 
@@ -832,7 +855,8 @@ class AsyncSimAgent:
         # NOTE: We ensure the keys to the registry are strings to agree with the
         # run.Trials.job_id object type used in AsyncSimOptAgent.
         async with self._get_registry_lock():
-            self._active_jobs[job_id_str] = job_info
+            with self._state_lock:
+                self._active_jobs[job_id_str] = job_info
 
             # Save job registry
             self._save_job_registry()
@@ -903,14 +927,25 @@ class AsyncSimAgent:
                     # the specific SIMULATION_FAIL cause in our registry.
                     if new_status == JobStatus.FAILED:
                         new_status = JobStatus.SIMULATION_FAIL
-                    # Update job info
-                    job_info.status = new_status
-                    if new_status == JobStatus.RUNNING and job_info.start_time is None:
-                        job_info.start_time = time.time()
-                    elif new_status.is_terminal():
-                        job_info.end_time = time.time()
-                        if "exit_code" in result:
-                            job_info.exit_code = result["exit_code"]
+                    with self._state_lock:
+                        # The tool call above ran without the lock, so another
+                        # thread may have finished this job meanwhile (e.g.
+                        # cancel_job marking it CANCELLED, then killing it so the
+                        # tool saw a dead process). Never overwrite a terminal
+                        # status: keep the one already recorded.
+                        if job_info.status.is_terminal():
+                            return job_info.status
+                        # Update job info
+                        job_info.status = new_status
+                        if (
+                            new_status == JobStatus.RUNNING
+                            and job_info.start_time is None
+                        ):
+                            job_info.start_time = time.time()
+                        elif new_status.is_terminal():
+                            job_info.end_time = time.time()
+                            if "exit_code" in result:
+                                job_info.exit_code = result["exit_code"]
                     return new_status
                 except KeyError:
                     self.logger.warning(f"Unknown job status: {status_str}")
@@ -1029,7 +1064,20 @@ class AsyncSimAgent:
         Note: Programmatic API only. Not invocable by a prompt-based LLM
         agent.
         """
-        if self._job_monitor_task is None or self._job_monitor_task.done():
+        # Start a monitor unless one is already running on *this* event loop.
+        # A task owned by another loop counts as not running: it can never be
+        # awaited here, and its loop may be shutting down. This happens on
+        # resume, where resubmitted jobs start a monitor inside resume_main's
+        # asyncio.run(), which then cancels it after orchestration has moved to
+        # its own loop in a background thread. Without this check that thread
+        # saw the doomed task as "running", started no monitor, and the
+        # resubmitted jobs were never polled (the resumed run hung).
+        task = self._job_monitor_task
+        if (
+            task is None
+            or task.done()
+            or task.get_loop() is not asyncio.get_running_loop()
+        ):
             self._job_monitor_task = asyncio.create_task(
                 self._monitor_jobs(check_status_args, post_args)
             )
@@ -1062,9 +1110,14 @@ class AsyncSimAgent:
         self.logger.info("Job monitor started")
         try:
             while True:
-                # Check all active jobs
-                for job_id in list(self._active_jobs.keys()):
-                    job_info = self._active_jobs[job_id]
+                # Check all active jobs. Snapshot the ids under the state lock
+                # and re-fetch each job: cancel_job (on another thread) may move
+                # a job to the completed map at any point.
+                for job_id in self.list_active_jobs():
+                    with self._state_lock:
+                        job_info = self._active_jobs.get(job_id)
+                    if job_info is None:
+                        continue
 
                     # Check job status
                     status = await self.check_job_status(job_id, check_status_args)
@@ -1094,19 +1147,25 @@ class AsyncSimAgent:
                                 self.logger.error(
                                     f"Error post-processing job {job_id}: {e}"
                                 )
-                                job_info.status = JobStatus.METRIC_FAIL
-                                job_info.metric_value = None
-                                job_info.error_message = (
-                                    f"Postprocess exception: {e}"
-                                    if not isinstance(e, (ValueError, TypeError))
-                                    else str(e)
-                                )
+                                with self._state_lock:
+                                    # Only downgrade a still-COMPLETED job; a
+                                    # cancel recorded meanwhile takes precedence.
+                                    if job_info.status == JobStatus.COMPLETED:
+                                        job_info.status = JobStatus.METRIC_FAIL
+                                        job_info.metric_value = None
+                                        job_info.error_message = (
+                                            f"Postprocess exception: {e}"
+                                            if not isinstance(e, (ValueError, TypeError))
+                                            else str(e)
+                                        )
 
                         # Transition job to completed:
                         # - Move JobInfo from _active_jobs to _completed_jobs.
                         # - Persist registry immediately to survive restarts.
-                        self._completed_jobs[job_id] = job_info
-                        del self._active_jobs[job_id]
+                        # pop() tolerates a job cancel_job already moved.
+                        with self._state_lock:
+                            if self._active_jobs.pop(job_id, None) is not None:
+                                self._completed_jobs[job_id] = job_info
 
                         # Save job registry
                         self._save_job_registry()
@@ -1114,7 +1173,7 @@ class AsyncSimAgent:
                         self.logger.info(f"Job {job_id} completed with status {status}")
 
                 # If no active jobs, exit loop
-                if not self._active_jobs:
+                if not self.list_active_jobs():
                     self.logger.info("No active jobs, stopping monitor")
                     break
 
@@ -1182,7 +1241,11 @@ class AsyncSimAgent:
     async def wait_for_jobs(
         self, job_ids: list[str], timeout: float | None = None
     ) -> dict[str, JobStatus]:
-        """Wait for a list of jobs to complete.
+        """Wait for a list of jobs to reach a terminal state.
+
+        A job is finished once its status is terminal (see
+        :meth:`JobStatus.is_terminal`): COMPLETED, CANCELLED, or any failure
+        status. Unknown job ids are reported as UNKNOWN and do not block.
 
         Note: Programmatic API only. Not invocable by a prompt-based LLM
         agent.
@@ -1192,7 +1255,8 @@ class AsyncSimAgent:
             timeout: Maximum time to wait in seconds (None for no timeout)
 
         Returns:
-            Dictionary mapping job IDs to their final status
+            Dictionary mapping job IDs to their final status (or their current
+            status, if the timeout expired first)
         """
         # Start time for timeout calculation
         start_time = time.time()
@@ -1216,12 +1280,13 @@ class AsyncSimAgent:
 
                 result[job_id] = job_info.status
 
-                # If job is not in a terminal state, we're not done
-                if job_info.status not in [
-                    JobStatus.COMPLETED,
-                    JobStatus.FAILED,
-                    JobStatus.CANCELLED,
-                ]:
+                # If job is not in a terminal state, we're not done. Use the
+                # shared helper rather than a hard-coded list: the specific
+                # failures (SIMULATION_FAIL, METRIC_FAIL, SETUP_FAIL,
+                # SUBMIT_FAIL) are terminal too, and check_job_status records the
+                # status tool's FAILED as SIMULATION_FAIL, so a list containing
+                # only FAILED would never match a failed simulation.
+                if not job_info.status.is_terminal():
                     all_complete = False
 
             # If all jobs are complete, we're done
@@ -1251,12 +1316,10 @@ class AsyncSimAgent:
         Returns:
             JobInfo object or None if job not found
         """
-        if job_id in self._active_jobs:
-            return self._active_jobs[job_id]
-        elif job_id in self._completed_jobs:
-            return self._completed_jobs[job_id]
-        else:
-            return None
+        # Single locked lookup: another thread may move the job between the
+        # active and completed maps.
+        with self._state_lock:
+            return self._active_jobs.get(job_id) or self._completed_jobs.get(job_id)
 
     def list_active_jobs(self) -> list[str]:
         """List IDs of all active jobs.
@@ -1264,7 +1327,8 @@ class AsyncSimAgent:
         Note: Programmatic API only. Not invocable by a prompt-based LLM
         agent.
         """
-        return list(self._active_jobs.keys())
+        with self._state_lock:
+            return list(self._active_jobs.keys())
 
     def list_completed_jobs(self) -> list[str]:
         """List IDs of all completed jobs.
@@ -1272,7 +1336,8 @@ class AsyncSimAgent:
         Note: Programmatic API only. Not invocable by a prompt-based LLM
         agent.
         """
-        return list(self._completed_jobs.keys())
+        with self._state_lock:
+            return list(self._completed_jobs.keys())
 
     async def cancel_job(
         self,
@@ -1288,19 +1353,22 @@ class AsyncSimAgent:
 
         This performs a real cancellation in two phases:
 
-        1. **Scheduler action.** If a ``cancel_tool`` was configured it is
+        1. **Optimistic local mark.** Under the agent's state lock, the job is
+           marked ``CANCELLED`` and moved from the active set to the completed
+           set, recording ``reason`` on the :class:`JobInfo`. This happens
+           first so a concurrent monitor poll cannot record the kill itself as
+           a failure: :meth:`check_job_status` never overwrites a terminal
+           status. A job that is already terminal is left unchanged.
+        2. **Scheduler action.** If a ``cancel_tool`` was configured it is
            invoked with ``job_id`` (plus any opportunistic optional args it
            declares, e.g. ``PATH_TO_OUTPUT`` / ``SIM_OUTPUT_FILE``). Otherwise
            the built-in :meth:`_scancel_fallback` issues ``scancel`` when it is
            discoverable on PATH. Failures are logged, not raised, because
            cancellation is best-effort and idempotent.
-        2. **Optimistic local mark.** The job is marked ``CANCELLED`` locally
-           and moved from the active set to the completed set, recording
-           ``reason`` on the :class:`JobInfo`. Reconciliation with the actual
-           scheduler state is handled by the existing monitor poll:
-           :meth:`check_job_status` returns early for terminal states, so this
-           optimistic mark sticks unless the scheduler already reported a
-           different terminal state first.
+
+        If a job finishes at the same instant it is cancelled, the cancel wins
+        (the deliberate action); a walltime-cancelled trial is resubmitted on
+        resume.
 
         Args:
             job_id: ID of the job to cancel.
@@ -1322,24 +1390,26 @@ class AsyncSimAgent:
             self.logger.warning(f"Job {job_id} not found")
             return False
 
-        # If already in a terminal state, nothing to do. We do NOT issue a
-        # scheduler cancel in this case (the job is already done/cancelled).
-        if job_info.status.is_terminal():
-            return True
+        # Phase 1: record the cancellation locally, under the state lock. This
+        # comes *before* the scheduler action so a concurrent monitor poll (on
+        # the orchestration thread) can never see the job dying while it still
+        # looks active and record the kill as a failure: check_job_status will
+        # not overwrite a terminal status. The re-check under the lock means a
+        # job already finished (or cancelled) is left alone, and no scheduler
+        # cancel is issued for it.
+        with self._state_lock:
+            if job_info.status.is_terminal():
+                return True
+            job_info.status = JobStatus.CANCELLED
+            job_info.end_time = time.time()
+            job_info.cancel_reason = reason
+            if self._active_jobs.pop(job_id, None) is not None:
+                self._completed_jobs[job_id] = job_info
 
-        # Phase 1: issue the scheduler-level cancellation (best-effort).
+        # Phase 2: issue the scheduler-level cancellation (best-effort). The
+        # local mark stands even if this fails or no scheduler is available, so
+        # local state matches the user's/orchestrator's intent.
         self._issue_cancel(job_id, job_info, check_status_args)
-
-        # Phase 2: optimistically record the cancellation locally. Do this even
-        # if the scheduler action failed/was unavailable, so local state stays
-        # consistent with the user's/orchestrator's intent; the monitor poll
-        # reconciles against the real scheduler state.
-        job_info.status = JobStatus.CANCELLED
-        job_info.end_time = time.time()
-        job_info.cancel_reason = reason
-        if job_id in self._active_jobs:
-            self._completed_jobs[job_id] = job_info
-            del self._active_jobs[job_id]
         self._save_job_registry()
         self.logger.info(f"Marked job {job_id} as CANCELLED (reason={reason})")
         return True

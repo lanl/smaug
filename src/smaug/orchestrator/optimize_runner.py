@@ -86,7 +86,7 @@ def _setup_signal_handlers(
         _append_event(run_dir, f"signal_received | signal={signal_name}")
 
         # Write stop flag with cancel_jobs=True
-        stop_flag = os.path.join(run_dir, "stop.flag")
+        stop_flag = os.path.join(run_dir, STOP_FLAG)
         try:
             with open(stop_flag, "w", encoding="utf-8") as f:
                 # A signal-driven stop is a walltime/clean-shutdown event: jobs
@@ -136,6 +136,165 @@ def _write_json(path: str, data: object) -> None:
             json.dump(data, f, indent=2)
     except Exception:
         pass
+
+
+# Stop requests are files in the run directory. ``smaug stop`` and the signal
+# handler write STOP_FLAG; once a run loop has acted on it the flag is renamed to
+# HANDLED_STOP_FLAG. Consuming it matters: a flag left in place would be read by
+# the next resume of this run as a fresh request and stop it on its first tick.
+# A flag written while no orchestrator is running (e.g. ``smaug stop`` on a
+# resume job still queued in SLURM) is intentionally honored by the next start.
+STOP_FLAG = "stop.flag"
+HANDLED_STOP_FLAG = "stop.flag.handled"
+
+
+def _read_stop_flag(path: str) -> tuple[bool, str, str | None]:
+    """Parse a stop flag into its cancellation directive.
+
+    The flag is JSON (written by ``smaug stop`` and the signal handler), with a
+    YAML fallback for hand-written flags. An empty file, or content that is not
+    a mapping, is a plain stop with the defaults.
+
+    Args:
+        path: Path of the stop flag.
+
+    Returns:
+        ``(cancel_jobs, cancel_reason, error)``. ``cancel_reason`` defaults to
+        ``"user"`` so legacy flags (written before cancel_reason existed, and by
+        ``smaug stop``) keep the safe "do not auto-resubmit" behavior; the signal
+        handler writes ``"orchestrator_walltime"`` to opt into resubmission on
+        resume. ``error`` describes a flag that could not be read or parsed (the
+        defaults are returned with it), else ``None``.
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except Exception as e:
+        return False, "user", str(e)
+    try:
+        payload = json.loads(text)
+    except Exception:
+        try:
+            payload = yaml.safe_load(text)
+        except Exception as e:
+            return False, "user", str(e)
+    if not isinstance(payload, dict):
+        return False, "user", None
+    cancel_jobs = bool(payload.get("cancel_jobs", False))
+    return cancel_jobs, str(payload.get("cancel_reason", "user")), None
+
+
+def _consume_stop_flag(run_dir: str) -> None:
+    """Rename the handled stop flag so a later resume does not re-read it.
+
+    Args:
+        run_dir: Run directory holding the flag.
+    """
+    src = os.path.join(run_dir, STOP_FLAG)
+    try:
+        # os.replace overwrites a stop.flag.handled left by an earlier stop.
+        os.replace(src, os.path.join(run_dir, HANDLED_STOP_FLAG))
+        _append_event(run_dir, f"stop_flag_consumed | renamed_to={HANDLED_STOP_FLAG}")
+    except Exception as e:
+        _append_event(run_dir, f"error_consuming_stop_flag | error={e}")
+
+
+def _cancel_jobs_for_stop(
+    run_dir: str,
+    opt_agent: AsyncSimOptAgent,
+    run: OptimizationRun,
+    cancel_reason: str,
+) -> None:
+    """Cancel the run's outstanding simulation jobs, recording events.
+
+    Args:
+        run_dir: Run directory for event logging.
+        opt_agent: Agent owning the run.
+        run: The run whose jobs are cancelled.
+        cancel_reason: Reason persisted on each cancelled job.
+    """
+    _append_event(run_dir, f"cancelling_simulation_jobs | cancel_reason={cancel_reason}")
+    try:
+        asyncio.run(opt_agent.cancel_all_jobs(run, reason=cancel_reason))
+        _append_event(run_dir, "simulation_jobs_cancelled")
+    except Exception as e:
+        _append_event(run_dir, f"error_cancelling_jobs | error={e}")
+
+
+def _handle_stop_request(
+    run_dir: str, opt_agent: AsyncSimOptAgent, run: OptimizationRun
+) -> dict[str, object]:
+    """Act on a stop flag found while the run is still active.
+
+    Stops orchestration, cancels jobs if the flag asks for it, marks the run
+    done, and consumes the flag.
+
+    Args:
+        run_dir: Run directory holding the flag.
+        opt_agent: Agent owning the run.
+        run: The active run to stop.
+
+    Returns:
+        Stop details to record in ``status.json`` (``stopped``,
+        ``cancelled_jobs``, ``cancel_reason``).
+    """
+    cancel_jobs, cancel_reason, error = _read_stop_flag(os.path.join(run_dir, STOP_FLAG))
+    if error is not None:
+        _append_event(run_dir, f"error_reading_stop_flag | error={error}")
+    _append_event(
+        run_dir,
+        f"run_stop_requested | cancel_jobs={cancel_jobs} | "
+        f"cancel_reason={cancel_reason}",
+    )
+
+    # Cancel orchestration and optionally cancel outstanding sim jobs
+    task = opt_agent.run_task
+    if task and not task.done():
+        task.cancel()
+    if cancel_jobs:
+        _cancel_jobs_for_stop(run_dir, opt_agent, run, cancel_reason)
+
+    run.done = True
+    _consume_stop_flag(run_dir)
+    return {
+        "stopped": True,
+        "cancelled_jobs": cancel_jobs,
+        "cancel_reason": cancel_reason,
+    }
+
+
+def _handle_exit_stop_flag(
+    run_dir: str, opt_agent: AsyncSimOptAgent, run: OptimizationRun
+) -> dict[str, object] | None:
+    """Act on a stop flag found once the run is already done.
+
+    This is how signal-driven stops are completed: the signal handler (e.g.
+    SIGUSR1 ahead of the backend walltime) writes the flag and marks the run
+    done itself, so the active-run path never sees it. Also covers a flag that
+    appears in the same tick the run finishes.
+
+    Args:
+        run_dir: Run directory that may hold a flag.
+        opt_agent: Agent owning the run.
+        run: The finished run.
+
+    Returns:
+        Stop details for ``status.json``, or ``None`` if there is no flag.
+    """
+    path = os.path.join(run_dir, STOP_FLAG)
+    if not os.path.exists(path):
+        return None
+    cancel_jobs, cancel_reason, error = _read_stop_flag(path)
+    if error is not None:
+        _append_event(run_dir, f"error_reading_stop_flag | error={error}")
+    if cancel_jobs:
+        _cancel_jobs_for_stop(run_dir, opt_agent, run, cancel_reason)
+    _consume_stop_flag(run_dir)
+    return {
+        "stopped": True,
+        "cancelled_jobs": cancel_jobs,
+        "cancel_reason": cancel_reason,
+    }
 
 
 def _write_json_atomic(path: str, data: object) -> None:
@@ -504,10 +663,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     # Extract required/optional params
-    setup_tool_name = str(rs.get("setup_tool_name"))
-    if not setup_tool_name:
+    # Validate the raw value before converting: str(None) would turn a missing
+    # key into the truthy string "None" and skip this check.
+    raw_setup_tool = rs.get("setup_tool_name")
+    if not isinstance(raw_setup_tool, str) or not raw_setup_tool.strip():
         print("Error: run spec missing 'setup_tool_name'", file=sys.stderr)
         return 2
+    setup_tool_name = raw_setup_tool.strip()
 
     space_node = rs.get("space")
     if not isinstance(space_node, dict):
@@ -684,6 +846,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # Periodically write status.json until the run completes
     last_write = 0.0
+    # Stop details, once a stop flag has been handled (written to status.json).
+    stop_info: dict[str, object] | None = None
     try:
         while True:
             now = time.time()
@@ -693,81 +857,26 @@ def main(argv: list[str] | None = None) -> int:
                 _drain_and_write_diagnostics(run_dir, opt_agent, run)
                 last_write = now
 
-            # External stop request support: write a 'stop.flag' file in run_dir
-            stop_flag = os.path.join(run_dir, "stop.flag")
-            if os.path.exists(stop_flag) and not run.done:
-                cancel_jobs = False
-                # Default to "user" so legacy stop.flags (written before
-                # cancel_reason existed, and by `smaug stop`) preserve the safe
-                # "do not auto-resubmit" behavior. The signal handler writes
-                # "orchestrator_walltime" to opt into resubmission on resume.
-                cancel_reason = "user"
-                try:
-                    with open(stop_flag, encoding="utf-8") as f:
-                        try:
-                            payload = json.load(f)
-                        except Exception:
-                            f.seek(0)
-                            payload = yaml.safe_load(f) or {}
-                    if isinstance(payload, dict):
-                        cancel_jobs = bool(payload.get("cancel_jobs", False))
-                        cancel_reason = str(payload.get("cancel_reason", "user"))
-                except Exception:
-                    pass
-
-                _append_event(
-                    run_dir,
-                    f"run_stop_requested | cancel_jobs={cancel_jobs} | "
-                    f"cancel_reason={cancel_reason}",
-                )
-
-                # Cancel orchestration and optionally cancel outstanding sim jobs
-                task = opt_agent.run_task
-                if task and not task.done():
-                    task.cancel()
-                if cancel_jobs:
-                    try:
-                        asyncio.run(opt_agent.cancel_all_jobs(run, reason=cancel_reason))
-                    except Exception:
-                        pass
-
-                run.done = True
+            # External stop request support: `smaug stop` (or the signal
+            # handler) writes stop.flag in run_dir; see _handle_stop_request.
+            if os.path.exists(os.path.join(run_dir, STOP_FLAG)) and not run.done:
+                stop_info = _handle_stop_request(run_dir, opt_agent, run)
                 status = opt_agent.status_dict(run)
-                status["stopped"] = True
-                status["cancelled_jobs"] = bool(cancel_jobs)
+                status.update(stop_info)
                 _write_json(os.path.join(run_dir, "status.json"), status)
 
             if run.done:
-                # Check stop.flag for cancel_jobs directive before exiting
-                stop_flag = os.path.join(run_dir, "stop.flag")
-                if os.path.exists(stop_flag):
-                    try:
-                        with open(stop_flag, encoding="utf-8") as f:
-                            payload = json.load(f)
-                        cancel_check = payload.get("cancel_jobs", False)
-                        # Same "user" default rationale as the stop-request path.
-                        cancel_reason = str(payload.get("cancel_reason", "user"))
-                        if isinstance(payload, dict) and cancel_check:
-                            _append_event(
-                                run_dir,
-                                "cancelling_simulation_jobs | "
-                                f"cancel_reason={cancel_reason}",
-                            )
-                            try:
-                                asyncio.run(
-                                    opt_agent.cancel_all_jobs(run, reason=cancel_reason)
-                                )
-                                _append_event(run_dir, "simulation_jobs_cancelled")
-                            except Exception as e:
-                                _append_event(
-                                    run_dir, f"error_cancelling_jobs | error={e}"
-                                )
-                    except Exception as e:
-                        _append_event(run_dir, f"error_reading_stop_flag | error={e}")
+                # A signal-driven stop leaves its flag for this exit path (the
+                # handler marks the run done itself); a flag already handled
+                # above was consumed, so jobs are not cancelled twice.
+                if stop_info is None:
+                    stop_info = _handle_exit_stop_flag(run_dir, opt_agent, run)
 
-                # final write
+                # final write (keeps stop details, which status_dict omits)
                 status = opt_agent.status_dict(run)
                 status["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                if stop_info is not None:
+                    status.update(stop_info)
                 _write_json(os.path.join(run_dir, "status.json"), status)
                 # Flush any diagnostics captured since the last periodic write.
                 _drain_and_write_diagnostics(run_dir, opt_agent, run)
@@ -926,10 +1035,12 @@ def resume_main(argv: list[str] | None = None) -> int:
 
     # Call resume_run (async): provide merged values so resume_run's internal
     # validation sees the final desired configuration.
-    setup_tool_name = str(merged_spec.get("setup_tool_name"))
-    if not setup_tool_name:
+    # Validate the raw value before converting (see main): str(None) is "None".
+    raw_setup_tool = merged_spec.get("setup_tool_name")
+    if not isinstance(raw_setup_tool, str) or not raw_setup_tool.strip():
         print("Merged run spec missing 'setup_tool_name'")
         return 2
+    setup_tool_name = raw_setup_tool.strip()
 
     # Prepare keyword args for resume_run
     resume_kwargs: dict[str, object] = {}
@@ -1025,6 +1136,8 @@ def resume_main(argv: list[str] | None = None) -> int:
 
     # Periodically write status.json until the run completes (same as main)
     last_write = 0.0
+    # Stop details, once a stop flag has been handled (written to status.json).
+    stop_info: dict[str, object] | None = None
     try:
         while True:
             now = time.time()
@@ -1034,81 +1147,26 @@ def resume_main(argv: list[str] | None = None) -> int:
                 _drain_and_write_diagnostics(run_dir, opt_agent, run)
                 last_write = now
 
-            # External stop request support: write a 'stop.flag' file in run_dir
-            stop_flag = os.path.join(run_dir, "stop.flag")
-            if os.path.exists(stop_flag) and not run.done:
-                cancel_jobs = False
-                # Default to "user" so legacy stop.flags (written before
-                # cancel_reason existed, and by `smaug stop`) preserve the safe
-                # "do not auto-resubmit" behavior. The signal handler writes
-                # "orchestrator_walltime" to opt into resubmission on resume.
-                cancel_reason = "user"
-                try:
-                    with open(stop_flag, encoding="utf-8") as f:
-                        try:
-                            payload = json.load(f)
-                        except Exception:
-                            f.seek(0)
-                            payload = yaml.safe_load(f) or {}
-                    if isinstance(payload, dict):
-                        cancel_jobs = bool(payload.get("cancel_jobs", False))
-                        cancel_reason = str(payload.get("cancel_reason", "user"))
-                except Exception:
-                    pass
-
-                _append_event(
-                    run_dir,
-                    f"run_stop_requested | cancel_jobs={cancel_jobs} | "
-                    f"cancel_reason={cancel_reason}",
-                )
-
-                # Cancel orchestration and optionally cancel outstanding sim jobs
-                task = opt_agent.run_task
-                if task and not task.done():
-                    task.cancel()
-                if cancel_jobs:
-                    try:
-                        asyncio.run(opt_agent.cancel_all_jobs(run, reason=cancel_reason))
-                    except Exception:
-                        pass
-
-                run.done = True
+            # External stop request support: `smaug stop` (or the signal
+            # handler) writes stop.flag in run_dir; see _handle_stop_request.
+            if os.path.exists(os.path.join(run_dir, STOP_FLAG)) and not run.done:
+                stop_info = _handle_stop_request(run_dir, opt_agent, run)
                 status = opt_agent.status_dict(run)
-                status["stopped"] = True
-                status["cancelled_jobs"] = bool(cancel_jobs)
+                status.update(stop_info)
                 _write_json(os.path.join(run_dir, "status.json"), status)
 
             if run.done:
-                # Check stop.flag for cancel_jobs directive before exiting
-                stop_flag = os.path.join(run_dir, "stop.flag")
-                if os.path.exists(stop_flag):
-                    try:
-                        with open(stop_flag, encoding="utf-8") as f:
-                            payload = json.load(f)
-                        cancel_check = payload.get("cancel_jobs", False)
-                        # Same "user" default rationale as the stop-request path.
-                        cancel_reason = str(payload.get("cancel_reason", "user"))
-                        if isinstance(payload, dict) and cancel_check:
-                            _append_event(
-                                run_dir,
-                                "cancelling_simulation_jobs | "
-                                f"cancel_reason={cancel_reason}",
-                            )
-                            try:
-                                asyncio.run(
-                                    opt_agent.cancel_all_jobs(run, reason=cancel_reason)
-                                )
-                                _append_event(run_dir, "simulation_jobs_cancelled")
-                            except Exception as e:
-                                _append_event(
-                                    run_dir, f"error_cancelling_jobs | error={e}"
-                                )
-                    except Exception as e:
-                        _append_event(run_dir, f"error_reading_stop_flag | error={e}")
+                # A signal-driven stop leaves its flag for this exit path (the
+                # handler marks the run done itself); a flag already handled
+                # above was consumed, so jobs are not cancelled twice.
+                if stop_info is None:
+                    stop_info = _handle_exit_stop_flag(run_dir, opt_agent, run)
 
-                # final write
+                # final write (keeps stop details, which status_dict omits)
                 status = opt_agent.status_dict(run)
                 status["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                if stop_info is not None:
+                    status.update(stop_info)
                 _write_json(os.path.join(run_dir, "status.json"), status)
                 # Flush any diagnostics captured since the last periodic write.
                 _drain_and_write_diagnostics(run_dir, opt_agent, run)
