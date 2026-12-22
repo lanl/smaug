@@ -108,6 +108,7 @@ def _make_subagent(workspace: str, *, max_concurrent_jobs: int = 10) -> AsyncSim
 def _make_run(opt: AsyncSimOptAgent, *, max_concurrent_jobs: int) -> OptimizationRun:
     """Build a minimal OptimizationRun wired to the opt agent's subagent."""
     run = OptimizationRun.__new__(OptimizationRun)
+    run.enable_feasibility_learning = False
     run.trials = []
     run.next_trial_idx = 0
     run.in_flight = {}

@@ -15,11 +15,21 @@ Key features:
 - Asynchronous controller with a background orchestration task per run.
 - Batch initialization (Sobol/LHS-like) and BoTorch-powered acquisition.
 - Pending-aware acquisition (qLogNoisyExpectedImprovement with fantasizing).
+- **Feasibility-weighted optimization**: Optional hidden constraint learning
+  via a classification GP that models p(feasible | x). When enabled with
+  ``enable_feasibility_learning=True``, the optimizer trains a dual-model
+  system: an objective GP on successful trials and a feasibility GP on all
+  trials. The acquisition function is weighted by predicted feasibility to
+  avoid regions that cause simulation crashes (e.g., geometric overlap).
 
 Notes:
     - Requires torch + botorch + gpytorch at runtime for optimization.
     - Parameter space supports real and int ranges. Categorical is supported
       via index encoding (choices -> integer index); decode is rounded.
+    - Feasibility learning uses a Variational GP with Bernoulli likelihood for
+      binary classification (success/crash). Gradients do not flow through the
+      feasibility constraint by default (treated as a fixed penalty during
+      acquisition optimization).
 """
 
 import os
@@ -40,12 +50,17 @@ import torch
 from torch import Tensor
 from botorch.models import SingleTaskGP
 from botorch.fit import fit_gpytorch_mll
-from gpytorch.mlls import ExactMarginalLogLikelihood
+from gpytorch.mlls import ExactMarginalLogLikelihood, VariationalELBO
 import gpytorch
-from gpytorch.likelihoods import GaussianLikelihood
+from gpytorch.likelihoods import GaussianLikelihood, BernoulliLikelihood
 from gpytorch.constraints import GreaterThan
 from gpytorch.priors import LogNormalPrior
 from botorch.acquisition import qLogNoisyExpectedImprovement
+from gpytorch.models import ApproximateGP
+from gpytorch.variational import CholeskyVariationalDistribution, VariationalStrategy
+from gpytorch.means import ConstantMean
+from gpytorch.kernels import ScaleKernel, RBFKernel
+from botorch.acquisition import AcquisitionFunction
 from botorch.optim import optimize_acqf
 from botorch.sampling import SobolQMCNormalSampler
 from torch.quasirandom import SobolEngine
@@ -79,6 +94,355 @@ def _gp_min_samples(dim: int) -> int:
         Minimum count of successful completions needed to fit a GP.
     """
     return max(3, dim + 1)
+
+
+# ----------------------- Feasibility Classification GP -----------------------
+
+
+class _FeasibilityGP(ApproximateGP):
+    """Variational GP for binary feasibility classification.
+
+    This model predicts p(feasible | x) using a variational approximation with
+    Bernoulli likelihood. Used for hidden constraint learning when some parameter
+    configurations cause simulations to crash (e.g., geometric overlap).
+
+    We use VariationalGP rather than exact inference because exact GP classification
+    is intractable (non-Gaussian likelihood). The variational approach maximizes
+    the Evidence Lower BOund (ELBO) and is numerically stable for BO applications.
+
+    Design choice: We use inducing points = training points for small datasets
+    (typical in BO). For larger datasets (>200 points), consider using a subset
+    or pseudo-inputs to reduce computational cost.
+
+    Args:
+        train_x: Training inputs, shape (n, d)
+        train_y: Binary labels (0=crash, 1=success), shape (n,)
+    """
+
+    def __init__(self, train_x: Tensor, train_y: Tensor) -> None:
+        # Inducing points = training points (appropriate for BO-scale datasets)
+        # Ensure we use double precision to match the main GP
+        inducing_points = train_x.clone().double()
+
+        # Variational distribution: Cholesky for full-rank covariance
+        variational_distribution = CholeskyVariationalDistribution(
+            inducing_points.size(0)
+        )
+        variational_strategy = VariationalStrategy(
+            self,
+            inducing_points,
+            variational_distribution,
+            learn_inducing_locations=False,  # Fixed at training points
+        )
+
+        super().__init__(variational_strategy)
+
+        # GP components: constant mean + RBF kernel with output scale
+        self.mean_module = ConstantMean()
+        self.covar_module = ScaleKernel(RBFKernel())
+
+        # Ensure all parameters are in double precision
+        self.to(dtype=torch.double)
+
+    def forward(self, x: Tensor) -> gpytorch.distributions.MultivariateNormal:
+        """Forward pass returning GP distribution.
+
+        Args:
+            x: Input points, shape (batch_shape, d)
+
+        Returns:
+            MultivariateNormal distribution over latent function values
+        """
+        mean_x = self.mean_module(x)
+        covar_x = self.covar_module(x)
+        return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
+
+
+def _fit_feasibility_gp(
+    X: Tensor,
+    y_feasible: Tensor,
+    num_epochs: int = 100,
+    lr: float = 0.1,
+) -> tuple[_FeasibilityGP, BernoulliLikelihood] | None:
+    """Fit a classification GP to feasibility labels.
+
+    Args:
+        X: All evaluated points, shape (n, d)
+        y_feasible: Binary feasibility labels, shape (n,), values in {0.0, 1.0}
+        num_epochs: Number of training iterations
+        lr: Learning rate for Adam optimizer
+
+    Returns:
+        Tuple of (fitted model, likelihood) if successful, None if single-class
+        or insufficient data
+
+    Notes:
+        - Returns None if only one class is present (can't fit meaningful classifier)
+        - Returns None if n < 3 (insufficient data for stable fitting)
+    """
+    # Validate input
+    if not torch.all((y_feasible == 0.0) | (y_feasible == 1.0)):
+        raise ValueError("y_feasible must contain only 0.0 or 1.0")
+
+    # Need at least 3 points to fit a reasonable classifier
+    if X.shape[0] < 3:
+        return None
+
+    # Handle single-class case: can't fit a meaningful classifier
+    unique_labels = torch.unique(y_feasible)
+    if len(unique_labels) == 1:
+        # Only one class present - feasibility weighting not useful
+        return None
+
+    # Initialize model and likelihood
+    model = _FeasibilityGP(X, y_feasible)
+    likelihood = BernoulliLikelihood()
+    likelihood.to(dtype=torch.double)
+
+    # Training mode
+    model.train()
+    likelihood.train()
+
+    # Optimizer
+    optimizer = torch.optim.Adam(
+        [
+            {"params": model.parameters()},
+            {"params": likelihood.parameters()},
+        ],
+        lr=lr,
+    )
+
+    # Loss function (ELBO)
+    mll = VariationalELBO(likelihood, model, num_data=X.size(0))
+
+    # Training loop with minimal logging
+    for epoch in range(num_epochs):
+        optimizer.zero_grad()
+        output = model(X)
+        loss = -mll(output, y_feasible)
+        loss.backward()
+        optimizer.step()
+
+    # Evaluation mode
+    model.eval()
+    likelihood.eval()
+
+    return model, likelihood
+
+
+def _predict_feasibility(
+    model: _FeasibilityGP,
+    likelihood: BernoulliLikelihood,
+    X: Tensor,
+) -> Tensor:
+    """Predict probability of feasibility for input points.
+
+    Args:
+        model: Fitted feasibility GP
+        likelihood: Fitted Bernoulli likelihood
+        X: Points to predict, shape (batch_shape, d)
+
+    Returns:
+        Probability of feasibility, shape (batch_shape,)
+    """
+    model.eval()
+    likelihood.eval()
+
+    with torch.no_grad(), gpytorch.settings.fast_pred_var():
+        # Get predictive distribution
+        f_dist = model(X)
+        # Pass through Bernoulli likelihood to get p(y=1 | x)
+        pred_dist = likelihood(f_dist)
+        prob_feasible = pred_dist.mean
+
+    return prob_feasible
+
+
+def _save_feasibility_gp_state(
+    model: _FeasibilityGP,
+    likelihood: BernoulliLikelihood,
+    train_X: Tensor,
+    train_y: Tensor,
+    param_names: list[str],
+    param_bounds: list[tuple[float, float]],
+    save_path: str,
+) -> None:
+    """Save feasibility GP state for visualization.
+
+    Saves the model state dict, training data, and metadata to enable
+    post-hoc visualization of the learned feasibility landscape.
+
+    Args:
+        model: Fitted feasibility GP
+        likelihood: Fitted Bernoulli likelihood
+        train_X: Training inputs (normalized to [0,1]), shape (n, d)
+        train_y: Training labels (0=infeasible, 1=feasible), shape (n,)
+        param_names: Names of parameters in order
+        param_bounds: List of (low, high) bounds for each parameter
+        save_path: Path to save the state (JSON file)
+    """
+    # Convert tensors to lists for JSON serialization
+    state = {
+        "model_state_dict": {
+            k: v.cpu().tolist() if isinstance(v, torch.Tensor) else v
+            for k, v in model.state_dict().items()
+        },
+        "likelihood_state_dict": {
+            k: v.cpu().tolist() if isinstance(v, torch.Tensor) else v
+            for k, v in likelihood.state_dict().items()
+        },
+        "train_X": train_X.cpu().tolist(),
+        "train_y": train_y.cpu().tolist(),
+        "param_names": param_names,
+        "param_bounds": param_bounds,
+        "n_samples": train_X.shape[0],
+        "n_dims": train_X.shape[1],
+        "n_feasible": int((train_y == 1.0).sum().item()),
+        "n_infeasible": int((train_y == 0.0).sum().item()),
+    }
+
+    with open(save_path, "w") as f:
+        json.dump(state, f, indent=2)
+
+
+class _FeasibilityWeightedAcquisition(AcquisitionFunction):
+    """Acquisition function weighted by predicted feasibility probability.
+
+    This wrapper down-weights a base acquisition function by a sigmoid barrier
+    ``w(p) = sigmoid(steepness * (p - threshold))`` on the probability of
+    feasibility ``p = p(feasible | x)`` from a classification GP.
+
+    The base acquisition is expected to be in LOG space (e.g.
+    ``qLogNoisyExpectedImprovement``), whose values are typically negative. The
+    weight therefore multiplies EI in linear space, which is an addition in log
+    space:
+
+        log α_constrained(x) = log α_base(x) + log w(p(feasible | x))
+
+    A plain product ``log α_base * w`` would be wrong: shrinking a negative
+    log-acquisition toward 0 *raises* it, so infeasible points would be favored.
+
+    This encourages the optimizer to propose candidates in regions that are both
+    high-value (according to the base acquisition) and likely to be feasible,
+    effectively handling hidden constraints (e.g., geometric overlaps that crash
+    simulations).
+
+    Shape Handling:
+    --------------
+    BoTorch acquisition functions operate on inputs with shape:
+        X: (batch_shape) x q x d
+
+    where:
+        - batch_shape: dimensions for batch evaluation (can be multi-dimensional)
+        - q: number of points in a q-batch (parallel candidates)
+        - d: input dimensionality
+
+    The base acquisition returns shape (batch_shape), i.e., one value per batch.
+    We need to:
+        1. Flatten X from (batch_shape, q, d) to (batch_shape * q, d) for prediction
+        2. Get p(feasible) for each point: (batch_shape * q,)
+        3. Reshape to (batch_shape, q) and aggregate (product) over q
+        4. Add the log barrier to the base acquisition: (batch_shape,) -> (batch_shape,)
+
+    Pending points set via :meth:`set_X_pending` are forwarded to the base
+    acquisition so pending-aware (fantasized) behavior is preserved.
+
+    Args:
+        base_acqf: Base acquisition function (e.g., qLogNoisyExpectedImprovement)
+        feasibility_model: Fitted FeasibilityGP
+        feasibility_likelihood: Fitted BernoulliLikelihood
+    """
+
+    def __init__(
+        self,
+        base_acqf: AcquisitionFunction,
+        feasibility_model: _FeasibilityGP,
+        feasibility_likelihood: BernoulliLikelihood,
+    ) -> None:
+        super().__init__(model=base_acqf.model)
+        self.base_acqf = base_acqf
+        self.feasibility_model = feasibility_model
+        self.feasibility_likelihood = feasibility_likelihood
+
+    def set_X_pending(self, X_pending: Tensor | None = None) -> None:
+        """Set pending points on both the wrapper and the base acquisition.
+
+        The base acquisition (e.g. qLogNEI) is what conditions on pending points;
+        setting them only on the wrapper would silently drop them.
+        """
+        super().set_X_pending(X_pending)
+        self.base_acqf.set_X_pending(X_pending)
+
+    def forward(self, X: Tensor) -> Tensor:
+        """Evaluate the feasibility-weighted acquisition function.
+
+        Args:
+            X: Candidate points, shape (batch_shape) x q x d
+
+        Returns:
+            Acquisition values, shape (batch_shape)
+        """
+        # Step 1: Evaluate base acquisition
+        base_value = self.base_acqf(X)  # shape: (batch_shape,)
+
+        # Step 2: Compute feasibility probability for each point in the q-batch
+        # Original shape: (..., q, d) -> flatten to (N, d) for GP prediction
+        batch_shape = X.shape[:-2]
+        q = X.shape[-2]
+        d = X.shape[-1]
+
+        # Reshape: (batch_shape, q, d) -> (batch_shape * q, d)
+        X_flat = X.reshape(-1, d)
+
+        # Predict feasibility (no_grad since feasibility GP is treated as fixed)
+        # Convert to double for feasibility GP (trained with torch.double)
+        with torch.no_grad():
+            prob_feasible_flat = _predict_feasibility(
+                self.feasibility_model,
+                self.feasibility_likelihood,
+                X_flat.double(),
+            )
+
+        # Reshape back: (batch_shape * q,) -> (batch_shape, q)
+        prob_feasible = prob_feasible_flat.reshape(*batch_shape, q)
+
+        # Step 3: Aggregate feasibility over q-batch (product: all points must be
+        # feasible)
+        # For q=1, this is just the single probability
+        # For q>1, we take the product (conservative: joint feasibility)
+        prob_batch_feasible = torch.prod(prob_feasible, dim=-1)  # shape: (batch_shape,)
+
+        # Step 4: Apply sigmoid barrier constraint
+        #
+        # Simple weighting (even with high exponents) is insufficient when the base
+        # GP extrapolates wildly into unexplored regions and predicts extreme
+        # improvements.
+        # Instead, use a sigmoid barrier that transitions smoothly from 1.0 (allow) to
+        # near-zero (forbid) around a threshold probability.
+        #
+        # Sigmoid: weight(p) = 1 / (1 + exp(-steepness * (p - threshold)))
+        #
+        # With threshold=0.5, steepness=20 (log-weight added to log-acquisition):
+        #   p=0.9  → weight ≈ 1.0      log w ≈ -0.0003  (fully allowed)
+        #   p=0.7  → weight ≈ 0.98     log w ≈ -0.02    (nearly full weight)
+        #   p=0.5  → weight = 0.5      log w ≈ -0.69    (50% penalty)
+        #   p=0.3  → weight ≈ 0.018    log w ≈ -4.0     (heavily suppressed)
+        #   p=0.1  → weight ≈ 3.4e-4   log w ≈ -8.0     (effectively forbidden)
+        #
+        # This creates a sharp decision boundary: the optimizer strongly prefers
+        # regions with p(feasible) > 0.5, and almost never explores p < 0.3.
+        #
+        # The base acquisition is log-EI, so the weight is ADDED in log space.
+        # logsigmoid is used instead of log(sigmoid(.)) for numerical stability.
+        prob_batch_feasible = prob_batch_feasible.to(dtype=base_value.dtype)
+        threshold = 0.5
+        steepness = 20.0
+        log_feasibility_weight = torch.nn.functional.logsigmoid(
+            steepness * (prob_batch_feasible - threshold)
+        )
+        weighted_value = base_value + log_feasibility_weight
+
+        return weighted_value
 
 
 # --------------------------- Space encoding helpers ---------------------------
@@ -1049,6 +1413,9 @@ class TrialRecord:
         job_id: SLURM job ID if submitted, or None if submission failed
         status: Current status of the trial (PENDING/RUNNING/COMPLETED/FAILED/CANCELLED)
         metric: Evaluation metric value if completed, or None otherwise
+        feasible: Whether the trial succeeded (True) or crashed/failed (False).
+                 Set when status transitions to terminal state. Used for training
+                 the feasibility classification GP in hidden constraint learning.
     """
 
     trial_id: int
@@ -1063,6 +1430,8 @@ class TrialRecord:
     # "user" (explicit stop) is left CANCELLED. None means not cancelled or a
     # legacy/externally-observed cancellation.
     cancel_reason: str | None = None
+    # Feasibility flag for hidden constraint learning
+    feasible: bool | None = None
 
 
 @dataclass(slots=True)
@@ -1104,6 +1473,10 @@ class OptimizationRun:
             Sobol init) parsed from the run-spec ``optimizer:`` block. Defaults
             reproduce the previously-hardcoded behavior exactly.
         tick_seconds: Controller update interval in seconds
+        enable_feasibility_learning: If True, maintain a classification GP to model
+            p(feasible | x) and weight the acquisition function by predicted feasibility.
+            Use this when some parameter configurations cause simulations to crash due
+            to hidden constraints (e.g., geometric overlap). Default False.
         owning_agent: AsyncSimAgent responsible for job submission/monitoring
         registry_path: Path to the job registry for this optimization run
         trials: List of all trials in this optimization run
@@ -1145,6 +1518,7 @@ class OptimizationRun:
     # BO health-diagnostics persistence settings from the run-spec
     # ``diagnostics:`` block. Defaults: diagnostics on.
     diagnostics: DiagnosticsConfig = field(default_factory=DiagnosticsConfig)
+    enable_feasibility_learning: bool = False
 
     # live state
     trials: list[TrialRecord] = field(default_factory=list)
@@ -1198,10 +1572,14 @@ class OptimizationRun:
         (:meth:`AsyncSimOptAgent._collect_completions`) updates the underlying trial
         statuses that this count depends on.
 
+        This uses the authoritative ``in_flight`` dictionary which maps job IDs to
+        trial IDs, rather than counting trial statuses, to avoid counting phantom/
+        orphaned trials that have status PENDING/RUNNING but no actual active job.
+
         Returns:
-            Number of trials currently in PENDING or RUNNING state
+            Number of trials currently in-flight (tracked in the in_flight dict)
         """
-        return sum(1 for t in self.trials if t.status in ("PENDING", "RUNNING"))
+        return len(self.in_flight)
 
 
 # ----------------------------- AsyncSimOptAgent ------------------------------
@@ -1381,6 +1759,7 @@ class AsyncSimOptAgent:
         tick_seconds: float,
         optimizer_config: OptimizerConfig | None = None,
         diagnostics_config: DiagnosticsConfig | None = None,
+        enable_feasibility_learning: bool = False,
     ) -> str:
         """Start a new asynchronous optimization run and schedule its controller.
 
@@ -1422,6 +1801,11 @@ class AsyncSimOptAgent:
             diagnostics_config: Optional :class:`DiagnosticsConfig` controlling
                 BO health-diagnostics persistence. When ``None``, defaults are
                 used (diagnostics enabled).
+            enable_feasibility_learning: If True, enable feasibility-weighted BO.
+                Maintains a classification GP to model p(feasible | x) and weights
+                the acquisition function by predicted feasibility. Use when some
+                parameter configurations cause simulations to crash due to hidden
+                constraints (e.g., geometric overlap). Default False.
 
         Returns:
             Unique run_id for the new optimization run.
@@ -1514,6 +1898,7 @@ class AsyncSimOptAgent:
             check_status_args=check_status_args,
             post_args=post_args,
             tick_seconds=float(tick_seconds),
+            enable_feasibility_learning=bool(enable_feasibility_learning),
             owning_agent=owning,
             registry_path=registry_path,
             optimizer=optimizer_config or OptimizerConfig(),
@@ -1543,14 +1928,38 @@ class AsyncSimOptAgent:
             # run.done flag and stop.flag for cancellation in this case.
             self._run_task = None
 
+            async def _bg_coro() -> None:
+                # Start the owning agent's job monitor on this event loop so it
+                # remains active for the lifetime of the orchestrator.
+                # Set auto_stop_when_idle=False so the monitor keeps running even
+                # when there are no active jobs, allowing the optimizer to submit
+                # more jobs as the optimization progresses.
+                try:
+                    await owning.start_job_monitor(
+                        check_status_args=check_status_args,
+                        post_args=post_args,
+                        auto_stop_when_idle=False,
+                    )
+                except Exception as e:
+                    self.logger.warning(f"Failed to start owning job monitor: {e}")
+
+                await self._orchestrate_run(run)
+
             def _bg() -> None:
-                asyncio.run(self._orchestrate_run(run))
+                asyncio.run(_bg_coro())
 
             t = threading.Thread(target=_bg, daemon=True)
             t.start()
 
         # Logging + return the handle used for subsequent status/stop calls.
         self.logger.info(f"Started async optimization run {run_id}")
+        if enable_feasibility_learning:
+            self.logger.info(
+                "Feasibility learning ENABLED - will model p(feasible|x) "
+                "to avoid crash-inducing parameter configurations"
+            )
+        else:
+            self.logger.info("Feasibility learning disabled (standard BO)")
 
         return run_id
 
@@ -1791,6 +2200,7 @@ class AsyncSimOptAgent:
         tick_seconds: float | None = None,
         optimizer: dict[str, object] | None = None,
         diagnostics: dict[str, object] | None = None,
+        enable_feasibility_learning: bool | None = None,
         policy: SpaceChangePolicy | None = None,
     ) -> str:
         """Resume an optimization run from an existing run directory.
@@ -1827,6 +2237,7 @@ class AsyncSimOptAgent:
             diagnostics: Optional override mapping for the nested
                 ``diagnostics:`` block (BO health-diagnostics persistence
                 settings). Merged onto the base run-spec's diagnostics block.
+            enable_feasibility_learning: Optional override for feasibility learning flag.
             policy: SpaceChangePolicy controlling allowed space edits and defaults.
 
         Returns:
@@ -1895,6 +2306,8 @@ class AsyncSimOptAgent:
             override["optimizer"] = optimizer
         if diagnostics is not None:
             override["diagnostics"] = diagnostics
+        if enable_feasibility_learning is not None:
+            override["enable_feasibility_learning"] = bool(enable_feasibility_learning)
 
         policy = policy or SpaceChangePolicy()
 
@@ -1975,6 +2388,9 @@ class AsyncSimOptAgent:
             check_status_args=merged_spec.get("check_status_args"),
             post_args=merged_spec.get("post_args"),
             tick_seconds=float(merged_spec.get("tick_seconds", 15.0)),
+            enable_feasibility_learning=bool(
+                merged_spec.get("enable_feasibility_learning", False)
+            ),
             owning_agent=owning,
             registry_path=registry_path,
             optimizer=OptimizerConfig.from_dict(merged_spec.get("optimizer")),
@@ -2129,8 +2545,15 @@ class AsyncSimOptAgent:
         async def _bg_coro() -> None:
             # Start the owning agent's job monitor on this event loop so it
             # remains active for the lifetime of the orchestrator.
+            # Set auto_stop_when_idle=False so the monitor keeps running even
+            # when there are no active jobs, allowing the optimizer to submit
+            # more jobs as the optimization progresses.
             try:
-                await owning.start_job_monitor()
+                await owning.start_job_monitor(
+                    check_status_args=run.check_status_args,
+                    post_args=run.post_args,
+                    auto_stop_when_idle=False,
+                )
             except Exception as e:
                 self.logger.warning(f"Failed to start owning job monitor: {e}")
 
@@ -2143,6 +2566,13 @@ class AsyncSimOptAgent:
         t.start()
 
         self.logger.info(f"Resumed async optimization run {run.run_id}")
+        if run.enable_feasibility_learning:
+            self.logger.info(
+                "Feasibility learning ENABLED - will model p(feasible|x) "
+                "to avoid crash-inducing parameter configurations"
+            )
+        else:
+            self.logger.info("Feasibility learning disabled (standard BO)")
 
         return run.run_id
 
@@ -2344,10 +2774,22 @@ class AsyncSimOptAgent:
                     remaining_needed = max(
                         0, init_n - run.completed_count() - run.in_flight_count()
                     )
+                    self.logger.debug(
+                        f"Sobol phase: init_batch_size={init_n}, "
+                        f"completed={run.completed_count()}, "
+                        f"in_flight={run.in_flight_count()}, "
+                        f"remaining_needed={remaining_needed}"
+                    )
                 else:
                     remaining_needed = max(
                         0,
                         run.total_evals - run.completed_count() - run.in_flight_count(),
+                    )
+                    self.logger.debug(
+                        f"GP phase: total_evals={run.total_evals}, "
+                        f"completed={run.completed_count()}, "
+                        f"in_flight={run.in_flight_count()}, "
+                        f"remaining_needed={remaining_needed}"
                     )
 
                 # Also limit by remaining budget if max_total_jobs is set
@@ -2422,6 +2864,12 @@ class AsyncSimOptAgent:
             self.logger.error(f"Error in orchestration for {run.run_id}: {e}")
 
         finally:
+            # Stop the job monitor since the optimization is done
+            try:
+                await run.owning_agent.stop_job_monitor()
+            except Exception as e:
+                self.logger.warning(f"Failed to stop job monitor: {e}")
+
             # The owning agent's registry path intentionally remains pointed at
             # this run's `opt-<TIMESTAMP>` directory; it is not reverted.
             run.done = True
@@ -2508,10 +2956,12 @@ class AsyncSimOptAgent:
            - X contains normalized coordinates in ``[0, 1]^d``.
            - y is the (possibly sign-flipped) objective, standardized for GP stability.
         2) Fit a :class:`~botorch.models.SingleTaskGP` surrogate via :meth:`_fit_model`.
-        3) Collect currently in-flight trials into ``X_pending`` so the acquisition
+        3) [Optional] If feasibility learning is enabled, fit a classification GP to
+           model p(feasible | x) using ALL trials (successful and failed).
+        4) Collect currently in-flight trials into ``X_pending`` so the acquisition
            function is "pending-aware" and avoids proposing points that are too close
            to candidates already running.
-        4) Propose ``n`` new trials sequentially, then submit them concurrently:
+        5) Propose ``n`` new trials sequentially, then submit them concurrently:
            - propose one point in normalized space via :meth:`_propose_one`;
            - decode it into simulator-facing parameters via :class:`_SpaceCodec`;
            - after collecting all ``n`` proposals, submit them concurrently via
@@ -2539,6 +2989,55 @@ class AsyncSimOptAgent:
         train_X, train_y = self._build_train_data(run, device)
         model = self._fit_model(run.optimizer.model, train_X, train_y)
 
+        # Optionally fit a feasibility GP for hidden constraint learning
+        feasibility_model_tuple: tuple[_FeasibilityGP, BernoulliLikelihood] | None = None
+        if run.enable_feasibility_learning:
+            # Collect ALL trials with known feasibility status (both successful and
+            # failed)
+            X_all_list: list[list[float]] = []
+            y_feasible_list: list[float] = []
+            for tr in run.trials:
+                if tr.feasible is not None:  # Skip cancelled/unknown trials
+                    X_all_list.append(tr.x_normalized)
+                    y_feasible_list.append(1.0 if tr.feasible else 0.0)
+
+            # Only fit if we have enough data with BOTH classes
+            if len(X_all_list) >= 3:
+                X_all_feas = torch.tensor(X_all_list, dtype=torch.double, device=device)
+                y_feas = torch.tensor(y_feasible_list, dtype=torch.double, device=device)
+
+                # Try to fit the feasibility GP
+                result = _fit_feasibility_gp(X_all_feas, y_feas)
+                if result is not None:
+                    feasibility_model_tuple = result
+                    # Count infeasible trials for logging
+                    n_infeasible = int((y_feas == 0.0).sum().item())
+                    n_feasible = int((y_feas == 1.0).sum().item())
+                    self.logger.info(
+                        f"Fitted feasibility GP on {len(X_all_list)} trials "
+                        f"({n_feasible} feasible, {n_infeasible} infeasible)"
+                    )
+
+                    # Save feasibility GP state for post-hoc visualization
+                    try:
+                        run_dir = os.path.dirname(run.registry_path)
+                        feas_gp_path = os.path.join(run_dir, "feasibility_gp.json")
+                        param_names = [dim.name for dim in run.codec.dims]
+                        param_bounds = [(dim.low, dim.high) for dim in run.codec.dims]
+                        feas_gp, feas_likelihood = result
+                        _save_feasibility_gp_state(
+                            feas_gp,
+                            feas_likelihood,
+                            X_all_feas,
+                            y_feas,
+                            param_names,
+                            param_bounds,
+                            feas_gp_path,
+                        )
+                        self.logger.info(f"Saved feasibility GP state to {feas_gp_path}")
+                    except Exception as e:
+                        self.logger.warning(f"Failed to save feasibility GP state: {e}")
+
         # Collect the normalized coordinates for all currently in-flight trials so the
         # acquisition can account for pending evaluations.
         pending_x: list[list[float]] = []
@@ -2562,13 +3061,14 @@ class AsyncSimOptAgent:
         proposals: list[tuple[dict[str, object], list[float]]] = []
         first_x01: list[float] | None = None
         first_acq: float | None = None
-        for _ in range(n):
+        for i in range(n):
             x01, acq_value = self._propose_one(
                 run.optimizer.acquisition,
                 run.optimizer.model,
                 model,
                 train_X,
                 X_pending,
+                feasibility_model=feasibility_model_tuple,
             )
             params = run.codec.decode_one([float(v) for v in x01.tolist()])
             proposals.append((params, x01.tolist()))
@@ -2577,6 +3077,18 @@ class AsyncSimOptAgent:
             if first_x01 is None:
                 first_x01 = x01.tolist()
                 first_acq = acq_value
+
+            # Log predicted feasibility for this candidate if learning is enabled
+            if feasibility_model_tuple is not None:
+                feas_gp, feas_like = feasibility_model_tuple
+                with torch.no_grad():
+                    prob_feas = _predict_feasibility(
+                        feas_gp, feas_like, x01.unsqueeze(0)
+                    ).item()
+                self.logger.info(
+                    f"Proposed candidate {i + 1}/{n}: "
+                    f"p(feasible)={prob_feas:.3f}, params={params}"
+                )
 
             # Treat the newly proposed candidate as pending for subsequent proposals.
             if X_pending is None:
@@ -2693,14 +3205,16 @@ class AsyncSimOptAgent:
             run.register_trial(tr)
             run.in_flight[str(job_id)] = tr_id
 
-            self.logger.info(f"Launched trial {tr_id} as job {job_id}")
+            # Log with feasibility context if enabled
+            if run.enable_feasibility_learning:
+                self.logger.info(
+                    f"Launched trial {tr_id} as job {job_id} | "
+                    f"Setup succeeded (geometry feasible), job submitted"
+                )
+            else:
+                self.logger.info(f"Launched trial {tr_id} as job {job_id}")
 
         except Exception as e:
-            self.logger.error(
-                f"Submit error (trial {tr_id}): {e}. "
-                f"Failure recorded in subagent registry."
-            )
-
             # Create a failed trial record. `submit_job` attaches the specific
             # failure status (SETUP_FAIL or SUBMIT_FAIL) to the raised exception
             # via the `smaug_job_status` attribute. Reading it off the exception
@@ -2711,15 +3225,40 @@ class AsyncSimOptAgent:
             status_obj = getattr(e, "smaug_job_status", None)
             if status_obj is not None:
                 failure_status = getattr(status_obj, "value", str(status_obj))
+
             tr = TrialRecord(
                 trial_id=tr_id,
                 params=params,
                 x_normalized=x_normalized,
                 job_id=None,  # No real SLURM job_id since submission failed
                 status=failure_status,
+                feasible=False,  # Setup/submission failures are infeasible
             )
             run.register_trial(tr)
             # Don't add to in_flight since it never started
+
+            # Log with feasibility context if enabled
+            if run.enable_feasibility_learning:
+                n_feasible = sum(1 for t in run.trials if t.feasible is True)
+                n_infeasible = sum(1 for t in run.trials if t.feasible is False)
+                n_pending = sum(1 for t in run.trials if t.feasible is None)
+                success_rate = (
+                    100.0 * n_feasible / (n_feasible + n_infeasible)
+                    if (n_feasible + n_infeasible) > 0
+                    else 0.0
+                )
+                pending_msg = f", {n_pending} pending" if n_pending > 0 else ""
+                self.logger.error(
+                    f"Trial {tr_id} INFEASIBLE at setup ({failure_status}): {e} | "
+                    f"Success rate: {n_feasible}/"
+                    f"{n_feasible + n_infeasible} "
+                    f"({success_rate:.1f}%){pending_msg}"
+                )
+            else:
+                self.logger.error(
+                    f"Submit error (trial {tr_id}): {e}. "
+                    f"Failure recorded in subagent registry."
+                )
 
     async def _collect_completions(self, run: OptimizationRun) -> None:
         """Poll the subagent registry, update trial states, and record metrics.
@@ -2808,14 +3347,39 @@ class AsyncSimOptAgent:
                     if metric_val is None:
                         tr.status = "FAILED"
                         tr.metric = None
-                        self.logger.warning(
-                            f"Completed job {job_id} missing metric; "
-                            f"trial {tr_id} marked FAILED"
-                        )
+                        tr.feasible = False  # Metric extraction failed
+
+                        # Log with feasibility context if enabled
+                        if run.enable_feasibility_learning:
+                            n_feasible = sum(1 for t in run.trials if t.feasible is True)
+                            n_infeasible = sum(
+                                1 for t in run.trials if t.feasible is False
+                            )
+                            n_pending = sum(1 for t in run.trials if t.feasible is None)
+                            success_rate = (
+                                100.0 * n_feasible / (n_feasible + n_infeasible)
+                                if (n_feasible + n_infeasible) > 0
+                                else 0.0
+                            )
+                            pending_msg = (
+                                f", {n_pending} pending" if n_pending > 0 else ""
+                            )
+                            self.logger.warning(
+                                f"Trial {tr_id} INFEASIBLE (metric extraction failed) | "
+                                f"Success rate: {n_feasible}/"
+                                f"{n_feasible + n_infeasible} "
+                                f"({success_rate:.1f}%){pending_msg}"
+                            )
+                        else:
+                            self.logger.warning(
+                                f"Completed job {job_id} missing metric; "
+                                f"trial {tr_id} marked FAILED"
+                            )
                     else:
                         # Record a successful completion and update best-so-far.
                         tr.status = "COMPLETED"
                         tr.metric = float(metric_val)
+                        tr.feasible = True  # Successfully extracted metric
 
                         # Compare in the run's optimization direction (max vs min).
                         val_for_goal = tr.metric if run.goal == "max" else -tr.metric
@@ -2834,9 +3398,32 @@ class AsyncSimOptAgent:
                             run.best_metric = tr.metric
                             run.best_params = dict(tr.params)
 
-                        self.logger.info(
-                            f"Trial {tr_id} completed with metric {tr.metric}"
-                        )
+                        # Log completion with feasibility info if enabled
+                        if run.enable_feasibility_learning:
+                            # Count current feasible/infeasible trials
+                            n_feasible = sum(1 for t in run.trials if t.feasible is True)
+                            n_infeasible = sum(
+                                1 for t in run.trials if t.feasible is False
+                            )
+                            n_pending = sum(1 for t in run.trials if t.feasible is None)
+                            success_rate = (
+                                100.0 * n_feasible / (n_feasible + n_infeasible)
+                                if (n_feasible + n_infeasible) > 0
+                                else 0.0
+                            )
+                            pending_msg = (
+                                f", {n_pending} pending" if n_pending > 0 else ""
+                            )
+                            self.logger.info(
+                                f"Trial {tr_id} FEASIBLE, metric={tr.metric:.6f} | "
+                                f"Success rate: {n_feasible}/"
+                                f"{n_feasible + n_infeasible} "
+                                f"({success_rate:.1f}%){pending_msg}"
+                            )
+                        else:
+                            self.logger.info(
+                                f"Trial {tr_id} completed with metric {tr.metric}"
+                            )
 
                 elif ji.status == JobStatus.CANCELLED:
                     # Cancellations do not contribute training data. Copy the
@@ -2844,6 +3431,7 @@ class AsyncSimOptAgent:
                     # resubmission on user vs. walltime intent.
                     tr.status = "CANCELLED"
                     tr.metric = None
+                    tr.feasible = None  # Cancelled trials are not informative
                     tr.cancel_reason = ji.cancel_reason
                     self.logger.info(
                         f"Trial {tr_id} ended with status {ji.status.value}"
@@ -2854,9 +3442,29 @@ class AsyncSimOptAgent:
                     # data. Propagate the specific cause into the trial record.
                     tr.status = ji.status.value
                     tr.metric = None
-                    self.logger.info(
-                        f"Trial {tr_id} ended with status {ji.status.value}"
-                    )
+                    tr.feasible = False  # Failed trials are infeasible
+
+                    # Log with feasibility context if enabled
+                    if run.enable_feasibility_learning:
+                        n_feasible = sum(1 for t in run.trials if t.feasible is True)
+                        n_infeasible = sum(1 for t in run.trials if t.feasible is False)
+                        n_pending = sum(1 for t in run.trials if t.feasible is None)
+                        success_rate = (
+                            100.0 * n_feasible / (n_feasible + n_infeasible)
+                            if (n_feasible + n_infeasible) > 0
+                            else 0.0
+                        )
+                        pending_msg = f", {n_pending} pending" if n_pending > 0 else ""
+                        self.logger.info(
+                            f"Trial {tr_id} INFEASIBLE ({ji.status.value}) | "
+                            f"Success rate: {n_feasible}/"
+                            f"{n_feasible + n_infeasible} "
+                            f"({success_rate:.1f}%){pending_msg}"
+                        )
+                    else:
+                        self.logger.info(
+                            f"Trial {tr_id} ended with status {ji.status.value}"
+                        )
 
     def _build_train_data(
         self,
@@ -3223,6 +3831,7 @@ class AsyncSimOptAgent:
         model: SingleTaskGP,
         train_X: Tensor,
         X_pending: Tensor | None,
+        feasibility_model: tuple[_FeasibilityGP, BernoulliLikelihood] | None = None,
     ) -> tuple[Tensor, float | None]:
         r"""Propose a new point by maximizing a GP-based acquisition function.
 
@@ -3236,6 +3845,10 @@ class AsyncSimOptAgent:
         The resulting continuous optimization problem over the unit hypercube is
         solved numerically via multi-start local optimization.
 
+        When ``feasibility_model`` is provided (feasibility learning enabled), the
+        base acquisition is weighted by the predicted probability of feasibility,
+        effectively handling hidden constraints (e.g., geometric overlaps).
+
         Args:
             acq_cfg: Acquisition numerical settings (num_restarts, raw_samples,
                 batch_limit, maxiter, mc_samples, prune_baseline, cache_root).
@@ -3245,6 +3858,9 @@ class AsyncSimOptAgent:
             model: Fitted GP surrogate model.
             train_X: Training inputs (baseline points) in normalized space.
             X_pending: Normalized points currently being evaluated, or None.
+            feasibility_model: Optional tuple of (FeasibilityGP, BernoulliLikelihood)
+                for hidden constraint handling. If provided, acquisition is weighted
+                by p(feasible | x).
 
         Returns:
             A 1D tensor representing a single proposed point in normalized ``[0,1]``
@@ -3276,7 +3892,18 @@ class AsyncSimOptAgent:
             acqf_kwargs["sampler"] = SobolQMCNormalSampler(
                 sample_shape=torch.Size([acq_cfg.mc_samples])
             )
-        acqf = qLogNoisyExpectedImprovement(**acqf_kwargs)
+        base_acqf = qLogNoisyExpectedImprovement(**acqf_kwargs)
+
+        # Optionally wrap with feasibility weighting for hidden constraint handling
+        if feasibility_model is not None:
+            feas_gp, feas_likelihood = feasibility_model
+            acqf = _FeasibilityWeightedAcquisition(
+                base_acqf=base_acqf,
+                feasibility_model=feas_gp,
+                feasibility_likelihood=feas_likelihood,
+            )
+        else:
+            acqf = base_acqf
 
         # If we have in-flight evaluations, mark them as pending so qNEI can
         # condition on (fantasize) their unknown outcomes.

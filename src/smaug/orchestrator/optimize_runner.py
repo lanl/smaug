@@ -806,6 +806,9 @@ def main(argv: list[str] | None = None) -> int:
             tick_seconds=tick_seconds,
             optimizer_config=optimizer_config,
             diagnostics_config=diagnostics_config,
+            enable_feasibility_learning=bool(
+                rs.get("enable_feasibility_learning", False)
+            ),
         )
     except Exception as e:
         print(f"Error starting optimization run: {e}", file=sys.stderr)

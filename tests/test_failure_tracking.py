@@ -371,6 +371,7 @@ def _opt_run_with_trial(
         status="RUNNING",
     )
     run = OptimizationRun.__new__(OptimizationRun)
+    run.enable_feasibility_learning = False
     run.trials = [tr]
     run.in_flight = {"500": 0}
     run.trials_by_job_id = {"500": tr}
@@ -473,6 +474,7 @@ def test_submit_one_records_specific_failure_status() -> None:
         subagent = _SubagentRaisesSetup(tmp)
 
         run = OptimizationRun.__new__(OptimizationRun)
+        run.enable_feasibility_learning = False
         run.trials = []
         run.in_flight = {}
         run.trials_by_job_id = {}
@@ -517,6 +519,7 @@ def test_submit_one_falls_back_to_generic_failed() -> None:
         subagent = _SubagentRaisesNoStatus(tmp)
 
         run = OptimizationRun.__new__(OptimizationRun)
+        run.enable_feasibility_learning = False
         run.trials = []
         run.in_flight = {}
         run.trials_by_job_id = {}

@@ -101,6 +101,7 @@ def _make_run(subagent: _FakeSubagent, **overrides: int) -> OptimizationRun:
         '"b": {"type": "real", "low": 0.0, "high": 1.0}}'
     )
     run = OptimizationRun.__new__(OptimizationRun)
+    run.enable_feasibility_learning = False
     run.run_id = "runR"
     run.setup_tool_name = "setup"
     run.codec = _SpaceCodec.from_space_json(space)
