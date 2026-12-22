@@ -1,0 +1,231 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Setup Failure Handling &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="AsyncSimAgent" href="agents/async_simagent.html" />
+    <link rel="prev" title="Resuming Runs" href="resume.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Setup Failure Handling</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#the-problem">The problem</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#how-smaug-handles-it">How SMAUG handles it</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#asyncsimagent-submit-job"><code class="docutils literal notranslate"><span class="pre">AsyncSimAgent.submit_job()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#querying-failures">Querying failures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#in-the-optimizer">In the optimizer</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#benefits">Benefits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#example-registry-entry">Example registry entry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#querying-failures-programmatically">Querying failures programmatically</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Setup Failure Handling</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/setup_failure_handling.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="setup-failure-handling">
+<h1>Setup Failure Handling<a class="headerlink" href="#setup-failure-handling" title="Link to this heading"></a></h1>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading"></a></h2>
+<p>This page describes how SMAUG handles setup and submission failures during
+optimization runs.</p>
+</section>
+<section id="the-problem">
+<h2>The problem<a class="headerlink" href="#the-problem" title="Link to this heading"></a></h2>
+<p>If a setup tool fails (for example, given invalid parameters), a naive optimizer
+would catch the exception but leave no record in the job registry. That would
+mean:</p>
+<ul class="simple">
+<li><p>no persistent record of which parameters caused failures;</p></li>
+<li><p>no way to debug what went wrong; and</p></li>
+<li><p>the risk of retrying failed parameter combinations on resume.</p></li>
+</ul>
+</section>
+<section id="how-smaug-handles-it">
+<h2>How SMAUG handles it<a class="headerlink" href="#how-smaug-handles-it" title="Link to this heading"></a></h2>
+<section id="asyncsimagent-submit-job">
+<span id="asyncsimagentsubmit_job"></span><h3><code class="docutils literal notranslate"><span class="pre">AsyncSimAgent.submit_job()</span></code><a class="headerlink" href="#asyncsimagent-submit-job" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">submit_job</span></code> records failures in the job registry <strong>before</strong> re-raising the
+exception:</p>
+<ol class="arabic simple">
+<li><p><strong>Early path resolution</strong> – the run directory and deck filename are resolved
+before setup is attempted.</p></li>
+<li><p><strong>Synthetic <code class="docutils literal notranslate"><span class="pre">job_id</span></code></strong> – failures receive a unique id such as
+<code class="docutils literal notranslate"><span class="pre">setup_failed_1234567890</span></code>.</p></li>
+<li><p><strong>Separate handling</strong> – setup failures and submit failures are caught
+independently so they can be distinguished.</p></li>
+<li><p><strong>Registry persistence</strong> – the failed job is added to the completed set with
+<code class="docutils literal notranslate"><span class="pre">status</span> <span class="pre">=</span> <span class="pre">JobStatus.FAILED</span></code>, an <code class="docutils literal notranslate"><span class="pre">error_message</span></code>, the offending parameters, and
+timestamp information.</p></li>
+</ol>
+</section>
+<section id="querying-failures">
+<h3>Querying failures<a class="headerlink" href="#querying-failures" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">AsyncSimAgent.list_setup_failures()</span></code> returns all recorded setup/submit failures
+from the registry.</p>
+</section>
+<section id="in-the-optimizer">
+<h3>In the optimizer<a class="headerlink" href="#in-the-optimizer" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">AsyncSimOptAgent</span></code> treats a failed submission as a <code class="docutils literal notranslate"><span class="pre">FAILED</span></code> trial: it does not
+count toward <code class="docutils literal notranslate"><span class="pre">total_evals</span></code>, and it is not re-attempted on resume.</p>
+</section>
+</section>
+<section id="benefits">
+<h2>Benefits<a class="headerlink" href="#benefits" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>Persistent failure records</strong> – every submission attempt is recorded.</p></li>
+<li><p><strong>Debugging support</strong> – inspect <code class="docutils literal notranslate"><span class="pre">job_registry.json</span></code> to see the failed
+parameters and error messages.</p></li>
+<li><p><strong>Resume compatibility</strong> – failed trials are loaded and are not retried.</p></li>
+<li><p><strong>Distinguishable failures</strong> – setup, submit, and runtime failures can be told
+apart.</p></li>
+</ul>
+</section>
+<section id="example-registry-entry">
+<h2>Example registry entry<a class="headerlink" href="#example-registry-entry" title="Link to this heading"></a></h2>
+<p>A failed setup produces a registry entry similar to:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"completed_jobs"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"setup_failed_1234567890"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"job_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"setup_failed_1234567890"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"FAILED"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"bad_param"</span><span class="p">:</span><span class="w"> </span><span class="mi">-999</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"error_message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Setup failed: Invalid parameter value"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"setup_tool_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my_setup_tool"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"run_dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/path/to/trial_0042"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"end_time"</span><span class="p">:</span><span class="w"> </span><span class="mf">1234567890.123</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+<section id="querying-failures-programmatically">
+<h2>Querying failures programmatically<a class="headerlink" href="#querying-failures-programmatically" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">failures</span> <span class="o">=</span> <span class="n">agent</span><span class="o">.</span><span class="n">list_setup_failures</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="n">failures</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Failed params: </span><span class="si">{</span><span class="n">failure</span><span class="o">.</span><span class="n">params</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: </span><span class="si">{</span><span class="n">failure</span><span class="o">.</span><span class="n">error_message</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="resume.html" class="btn btn-neutral float-left" title="Resuming Runs" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="agents/async_simagent.html" class="btn btn-neutral float-right" title="AsyncSimAgent" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

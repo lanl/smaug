@@ -1,0 +1,447 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>smaug.toolpack &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">smaug.toolpack</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for smaug.toolpack</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Interface to standardized tools.</span>
+
+<span class="sd">This module provides a small loader for a "toolpack" YAML file that declares</span>
+<span class="sd">simulation tools (setup/submit/job_status/postprocess) and default parameters</span>
+<span class="sd">for wiring an AsyncSimAgent (and optionally an AsyncSimOptAgent).</span>
+
+<span class="sd">Features</span>
+
+<span class="sd">- Load YAML from path or text.</span>
+<span class="sd">- Import callables by dotted path (``module:attr`` or ``module.attr``).</span>
+<span class="sd">- Validate that imported callables are LangChain tools and expose required</span>
+<span class="sd">  args using the existing helpers from ``smaug.agents.utils``.</span>
+<span class="sd">- Provide a small resolved object with the imported tools and defaults.</span>
+<span class="sd">- Convenience factory to instantiate an AsyncSimAgent.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">yaml</span>
+
+<span class="c1"># Validation helpers from shared utilities</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.agents.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_ensure_decorated</span><span class="p">,</span>
+    <span class="n">_ensure_tool_has_required_args</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="c1"># Optional dependencies are imported lazily in helpers</span>
+<div class="viewcode-block" id="SimAgentDefaults">
+<a class="viewcode-back" href="../../api.html#smaug.toolpack.SimAgentDefaults">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SimAgentDefaults</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Default initialization args for SimAgent."""</span>
+
+    <span class="n">workspace_subdir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"sim_agent"</span>
+    <span class="n">poll_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span>
+    <span class="n">default_deck_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"input.in"</span>
+    <span class="n">default_output_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"sim.output"</span>
+    <span class="n">max_concurrent_jobs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># optional; not always provided</span></div>
+
+
+
+<div class="viewcode-block" id="ToolpackResolved">
+<a class="viewcode-back" href="../../api.html#smaug.toolpack.ToolpackResolved">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ToolpackResolved</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Generator class for tools."""</span>
+
+    <span class="c1"># Paths and defaults</span>
+    <span class="n">workspace</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">sim_agent</span><span class="p">:</span> <span class="n">SimAgentDefaults</span>
+    <span class="c1"># Imported tools</span>
+    <span class="n">setup_tool</span><span class="p">:</span> <span class="nb">object</span>
+    <span class="n">submit_tool</span><span class="p">:</span> <span class="nb">object</span>
+    <span class="n">job_status_tool</span><span class="p">:</span> <span class="nb">object</span>
+    <span class="n">postprocess_tool</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="c1"># Optional cancel tool used by AsyncSimAgent.cancel_job to terminate</span>
+    <span class="c1"># scheduler jobs. When None, the agent uses its built-in scancel fallback.</span>
+    <span class="n">cancel_tool</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="c1"># Extra section we keep verbatim for future sbatch integration</span>
+    <span class="n">slurm_orchestrator</span><span class="p">:</span> <span class="nb">dict</span>
+    <span class="c1"># Raw parsed YAML</span>
+    <span class="n">raw</span><span class="p">:</span> <span class="nb">dict</span>
+
+    <span class="c1"># ------------------------- Convenience factories ------------------------</span>
+<div class="viewcode-block" id="ToolpackResolved.create_async_simagent">
+<a class="viewcode-back" href="../../api.html#smaug.toolpack.ToolpackResolved.create_async_simagent">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_async_simagent</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Instantiate an AsyncSimAgent using this toolpack."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">smaug.agents.async_simagent</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncSimAgent</span>  <span class="c1"># local import</span>
+
+        <span class="n">kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="n">workspace</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">workspace</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sim_agent</span><span class="o">.</span><span class="n">workspace_subdir</span><span class="p">),</span>
+            <span class="n">setup_tool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">setup_tool</span><span class="p">,</span>
+            <span class="n">submit_tool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">submit_tool</span><span class="p">,</span>
+            <span class="n">job_status_tool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">job_status_tool</span><span class="p">,</span>
+            <span class="n">postprocess_tool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">postprocess_tool</span><span class="p">,</span>
+            <span class="n">cancel_tool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cancel_tool</span><span class="p">,</span>
+            <span class="n">poll_interval</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sim_agent</span><span class="o">.</span><span class="n">poll_interval</span><span class="p">,</span>
+            <span class="n">default_deck_filename</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sim_agent</span><span class="o">.</span><span class="n">default_deck_filename</span><span class="p">,</span>
+            <span class="n">default_output_filename</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sim_agent</span><span class="o">.</span><span class="n">default_output_filename</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sim_agent</span><span class="o">.</span><span class="n">max_concurrent_jobs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">kwargs</span><span class="p">[</span><span class="s2">"max_concurrent_jobs"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sim_agent</span><span class="o">.</span><span class="n">max_concurrent_jobs</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">AsyncSimAgent</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+</div>
+
+
+
+<span class="c1"># ------------------------------- Load helpers ------------------------------</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_split_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Split a reference string into (module, attr) parts.</span>
+
+<span class="sd">    Supports "module:attr" and "module.attr" styles. Raises ValueError on</span>
+<span class="sd">    malformed input.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">ref</span><span class="p">:</span>
+        <span class="n">mod</span><span class="p">,</span> <span class="n">attr</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># rsplit to handle nested attrs rarely used</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Invalid reference '</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">', expected module:attr or module.attr"</span>
+            <span class="p">)</span>
+        <span class="n">mod</span><span class="p">,</span> <span class="n">attr</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">mod</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">attr</span> <span class="o">=</span> <span class="n">attr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">mod</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">attr</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid reference '</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">', empty module or attribute"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">mod</span><span class="p">,</span> <span class="n">attr</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_import_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+    <span class="n">mod</span><span class="p">,</span> <span class="n">attr</span> <span class="o">=</span> <span class="n">_split_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="n">module</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">mod</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">module</span><span class="p">,</span> <span class="n">attr</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">AttributeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Attribute '</span><span class="si">{</span><span class="n">attr</span><span class="si">}</span><span class="s2">' not found in module '</span><span class="si">{</span><span class="n">mod</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_tools</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">setup_tool</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+    <span class="n">submit_tool</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+    <span class="n">job_status_tool</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+    <span class="n">postprocess_tool</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cancel_tool</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># Setup tool must be decorated and require PATH_TO_DECK, DECK_FILE</span>
+    <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"setup"</span><span class="p">,</span> <span class="n">setup_tool</span><span class="p">)</span>
+    <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span><span class="s2">"setup"</span><span class="p">,</span> <span class="n">setup_tool</span><span class="p">,</span> <span class="p">[</span><span class="s2">"PATH_TO_DECK"</span><span class="p">,</span> <span class="s2">"DECK_FILE"</span><span class="p">])</span>
+
+    <span class="c1"># Submit tool must be decorated and require PATH_TO_DECK, DECK_FILE</span>
+    <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"submit"</span><span class="p">,</span> <span class="n">submit_tool</span><span class="p">)</span>
+    <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span><span class="s2">"submit"</span><span class="p">,</span> <span class="n">submit_tool</span><span class="p">,</span> <span class="p">[</span><span class="s2">"PATH_TO_DECK"</span><span class="p">,</span> <span class="s2">"DECK_FILE"</span><span class="p">])</span>
+
+    <span class="c1"># Job status must be decorated and require PATH_TO_OUTPUT, SIM_OUTPUT_FILE, job_id</span>
+    <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"job_status"</span><span class="p">,</span> <span class="n">job_status_tool</span><span class="p">)</span>
+    <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span>
+        <span class="s2">"job_status"</span><span class="p">,</span>
+        <span class="n">job_status_tool</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"PATH_TO_OUTPUT"</span><span class="p">,</span> <span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">,</span> <span class="s2">"job_id"</span><span class="p">],</span>
+    <span class="p">)</span>
+
+    <span class="c1"># Postprocess tool (optional) must be decorated and require</span>
+    <span class="c1"># PATH_TO_OUTPUT, SIM_OUTPUT_FILE</span>
+    <span class="k">if</span> <span class="n">postprocess_tool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"postprocess"</span><span class="p">,</span> <span class="n">postprocess_tool</span><span class="p">)</span>
+        <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span>
+            <span class="s2">"postprocess"</span><span class="p">,</span> <span class="n">postprocess_tool</span><span class="p">,</span> <span class="p">[</span><span class="s2">"PATH_TO_OUTPUT"</span><span class="p">,</span> <span class="s2">"SIM_OUTPUT_FILE"</span><span class="p">]</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Cancel tool (optional) must be decorated and require job_id. Only job_id</span>
+    <span class="c1"># is mandatory (sufficient for SLURM scancel); a tool MAY additionally</span>
+    <span class="c1"># declare PATH_TO_OUTPUT / SIM_OUTPUT_FILE for other environments, which the</span>
+    <span class="c1"># agent passes opportunistically.</span>
+    <span class="k">if</span> <span class="n">cancel_tool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_ensure_decorated</span><span class="p">(</span><span class="s2">"cancel"</span><span class="p">,</span> <span class="n">cancel_tool</span><span class="p">)</span>
+        <span class="n">_ensure_tool_has_required_args</span><span class="p">(</span><span class="s2">"cancel"</span><span class="p">,</span> <span class="n">cancel_tool</span><span class="p">,</span> <span class="p">[</span><span class="s2">"job_id"</span><span class="p">])</span>
+
+
+<span class="c1"># ------------------------------- Public API --------------------------------</span>
+<div class="viewcode-block" id="load_toolpack">
+<a class="viewcode-back" href="../../api.html#smaug.toolpack.load_toolpack">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_toolpack</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ToolpackResolved</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Load and resolve a toolpack YAML file.</span>
+
+<span class="sd">    The expected YAML structure is approximately::</span>
+
+<span class="sd">        version: 1</span>
+<span class="sd">        workspace: ./async_opt_branin</span>
+<span class="sd">        sim_agent:</span>
+<span class="sd">          workspace_subdir: sim_agent</span>
+<span class="sd">          poll_interval: 10</span>
+<span class="sd">          default_deck_filename: branin_deck.json</span>
+<span class="sd">          default_output_filename: branin_output.json</span>
+<span class="sd">        tools:</span>
+<span class="sd">          setup: smaug.tools.toy.branin:setup_branin</span>
+<span class="sd">          submit: smaug.tools.toy.branin:submit_branin_local</span>
+<span class="sd">          job_status: smaug.tools.toy.branin:check_branin_status</span>
+<span class="sd">          postprocess: smaug.tools.toy.branin:branin_metric</span>
+<span class="sd">          # Optional. When omitted, cancellation uses a built-in SLURM scancel</span>
+<span class="sd">          # fallback (or local-only bookkeeping if scancel is unavailable).</span>
+<span class="sd">          cancel: smaug.tools.toy.branin:cancel_branin_local</span>
+<span class="sd">        slurm_orchestrator:</span>
+<span class="sd">          partition: standard</span>
+<span class="sd">          time: "72:00:00"</span>
+<span class="sd">          cpus_per_task: 1</span>
+<span class="sd">          mem: "4G"</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ToolpackResolved with imported, validated tools and defaults.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        FileNotFoundError, yaml.YAMLError, ImportError, ValueError</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"toolpack YAML must be a mapping at the top level"</span><span class="p">)</span>
+
+    <span class="c1"># version (optional, default 1)</span>
+    <span class="n">version</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">version</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported toolpack version: </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># workspace</span>
+    <span class="n">workspace</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"workspace"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">workspace</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'workspace' must be provided in toolpack YAML"</span><span class="p">)</span>
+    <span class="n">workspace_abs</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">workspace</span><span class="p">)</span>
+
+    <span class="c1"># sim_agent defaults (optional)</span>
+    <span class="n">sim_node</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sim_agent"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sim_node</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'sim_agent' must be a mapping if provided"</span><span class="p">)</span>
+    <span class="n">sim_defaults</span> <span class="o">=</span> <span class="n">SimAgentDefaults</span><span class="p">(</span>
+        <span class="n">workspace_subdir</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">sim_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"workspace_subdir"</span><span class="p">,</span> <span class="s2">"sim_agent"</span><span class="p">)),</span>
+        <span class="n">poll_interval</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">sim_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"poll_interval"</span><span class="p">,</span> <span class="mi">60</span><span class="p">)),</span>
+        <span class="n">default_deck_filename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">sim_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"default_deck_filename"</span><span class="p">,</span> <span class="s2">"input.in"</span><span class="p">)),</span>
+        <span class="n">default_output_filename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span>
+            <span class="n">sim_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"default_output_filename"</span><span class="p">,</span> <span class="s2">"sim.output"</span><span class="p">)</span>
+        <span class="p">),</span>
+        <span class="n">max_concurrent_jobs</span><span class="o">=</span><span class="p">(</span>
+            <span class="nb">int</span><span class="p">(</span><span class="n">sim_node</span><span class="p">[</span><span class="s2">"max_concurrent_jobs"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="s2">"max_concurrent_jobs"</span> <span class="ow">in</span> <span class="n">sim_node</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+    <span class="c1"># tools block (required)</span>
+    <span class="n">tools_node</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tools"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tools_node</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'tools' section is required and must be a mapping"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="s2">"setup"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tools_node</span>
+        <span class="ow">or</span> <span class="s2">"submit"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tools_node</span>
+        <span class="ow">or</span> <span class="s2">"job_status"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tools_node</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'tools' must contain 'setup', 'submit', and 'job_status'"</span><span class="p">)</span>
+
+    <span class="c1"># Setup ref (required, scalar). Reject lists under the single-tool model.</span>
+    <span class="n">setup_ref</span> <span class="o">=</span> <span class="n">tools_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"setup"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">setup_ref</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"'tools.setup' must be a single tool reference, not a list. "</span>
+            <span class="s2">"Each run uses exactly one setup tool; supply a single ref "</span>
+            <span class="s2">"(e.g. 'module:function_name')."</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Postprocess ref (optional, scalar). Reject lists.</span>
+    <span class="n">post_ref</span> <span class="o">=</span> <span class="n">tools_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"postprocess"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">post_ref</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"'tools.postprocess' must be a single tool reference, not a list. "</span>
+            <span class="s2">"Each run uses exactly one postprocess tool; supply a single ref "</span>
+            <span class="s2">"(e.g. 'module:function_name')."</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Cancel ref (optional, scalar). Reject lists like setup/postprocess: a run</span>
+    <span class="c1"># uses at most one cancel tool.</span>
+    <span class="n">cancel_ref</span> <span class="o">=</span> <span class="n">tools_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cancel"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cancel_ref</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"'tools.cancel' must be a single tool reference, not a list. "</span>
+            <span class="s2">"Each run uses at most one cancel tool; supply a single ref "</span>
+            <span class="s2">"(e.g. 'module:function_name')."</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Import tools</span>
+    <span class="n">setup_tool</span> <span class="o">=</span> <span class="n">_import_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">setup_ref</span><span class="p">))</span>
+    <span class="n">submit_tool</span> <span class="o">=</span> <span class="n">_import_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">tools_node</span><span class="p">[</span><span class="s2">"submit"</span><span class="p">]))</span>
+    <span class="n">job_status_tool</span> <span class="o">=</span> <span class="n">_import_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">tools_node</span><span class="p">[</span><span class="s2">"job_status"</span><span class="p">]))</span>
+    <span class="n">postprocess_tool</span> <span class="o">=</span> <span class="n">_import_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">post_ref</span><span class="p">))</span> <span class="k">if</span> <span class="n">post_ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">cancel_tool</span> <span class="o">=</span> <span class="n">_import_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">cancel_ref</span><span class="p">))</span> <span class="k">if</span> <span class="n">cancel_ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="c1"># Validate tools with required args</span>
+    <span class="n">_validate_tools</span><span class="p">(</span>
+        <span class="n">setup_tool</span><span class="o">=</span><span class="n">setup_tool</span><span class="p">,</span>
+        <span class="n">submit_tool</span><span class="o">=</span><span class="n">submit_tool</span><span class="p">,</span>
+        <span class="n">job_status_tool</span><span class="o">=</span><span class="n">job_status_tool</span><span class="p">,</span>
+        <span class="n">postprocess_tool</span><span class="o">=</span><span class="n">postprocess_tool</span><span class="p">,</span>
+        <span class="n">cancel_tool</span><span class="o">=</span><span class="n">cancel_tool</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># slurm_orchestrator (optional; keep as-is)</span>
+    <span class="n">slurm_orch</span> <span class="o">=</span> <span class="n">tools_node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"slurm_orchestrator"</span><span class="p">)</span>
+    <span class="c1"># The example nests slurm_orchestrator at the top level, not under tools</span>
+    <span class="c1"># so prefer top-level if present</span>
+    <span class="k">if</span> <span class="s2">"slurm_orchestrator"</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
+        <span class="n">slurm_orch</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"slurm_orchestrator"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">slurm_orch</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">slurm_orch</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">slurm_orch</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"'slurm_orchestrator' must be a mapping if provided"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">ToolpackResolved</span><span class="p">(</span>
+        <span class="n">workspace</span><span class="o">=</span><span class="n">workspace_abs</span><span class="p">,</span>
+        <span class="n">sim_agent</span><span class="o">=</span><span class="n">sim_defaults</span><span class="p">,</span>
+        <span class="n">setup_tool</span><span class="o">=</span><span class="n">setup_tool</span><span class="p">,</span>
+        <span class="n">submit_tool</span><span class="o">=</span><span class="n">submit_tool</span><span class="p">,</span>
+        <span class="n">job_status_tool</span><span class="o">=</span><span class="n">job_status_tool</span><span class="p">,</span>
+        <span class="n">postprocess_tool</span><span class="o">=</span><span class="n">postprocess_tool</span><span class="p">,</span>
+        <span class="n">cancel_tool</span><span class="o">=</span><span class="n">cancel_tool</span><span class="p">,</span>
+        <span class="n">slurm_orchestrator</span><span class="o">=</span><span class="n">slurm_orch</span><span class="p">,</span>
+        <span class="n">raw</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

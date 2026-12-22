@@ -1,0 +1,372 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evaluating BO health &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Software Architecture" href="architecture.html" />
+    <link rel="prev" title="The Surrogate Model: How SMAUG’s Bayesian Optimization Works" href="surrogate_model.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Evaluating BO health</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#what-is-persisted-and-why">What is persisted, and why</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#persisted-files-updated-list">Persisted files (updated list)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#the-diagnostics-run-spec-block">The <code class="docutils literal notranslate"><span class="pre">diagnostics:</span></code> run-spec block</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#the-expected-distance-baseline-lengthscale-yardstick">The expected-distance baseline (lengthscale yardstick)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#the-diagnostics-a-g">The diagnostics (A-G)</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#a-lengthscale-scale">A. Lengthscale scale</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#b-ard-anisotropy">B. ARD anisotropy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#c-posterior-uncertainty-collapse">C. Posterior-uncertainty collapse</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#d-conditioning-vs-noise-floor">D. Conditioning vs. noise floor</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#e-noise-floor">E. Noise floor</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#f-failure-region-feedback">F. Failure-region feedback</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#g-acquisition-optimizer-effort-soft">G. Acquisition-optimizer effort (soft)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#using-it">Using it</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Evaluating BO health</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/surrogate_model_diagnostics.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="evaluating-bo-health">
+<h1>Evaluating BO health<a class="headerlink" href="#evaluating-bo-health" title="Link to this heading"></a></h1>
+<blockquote>
+<div><p>Companion to <a class="reference internal" href="surrogate_model.html"><span class="std std-doc">The surrogate model and acquisition function</span></a>.
+That page explains <em>how</em> the BO pipeline works and <em>what every <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code>
+knob does</em>. This page explains how to tell <em>whether the optimizer is behaving
+well</em> and <em>which knob to turn</em> when it is not — grounded in diagnostics SMAUG
+persists at the moment the fitted model exists.</p>
+</div></blockquote>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading"></a></h2>
+<p>SMAUG exposes an interpretable set of BO hyperparameters through the run-spec
+<code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> block. Health evaluation closes the loop: the orchestrator writes
+per-tick diagnostics to <code class="docutils literal notranslate"><span class="pre">bo_diagnostics.json</span></code>, and the <code class="docutils literal notranslate"><span class="pre">smaug</span> <span class="pre">diagnose</span></code> command
+(plus the <code class="docutils literal notranslate"><span class="pre">smaug-bo-health</span></code> skill) reads them, computes explicit health signals,
+and maps each to a concrete <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> adjustment.</p>
+<p>This is <strong>observe-and-advise only</strong>: no new optimizer behavior, no auto-tuning,
+no new pipeline variants. The reduced design space (fixed RBF + qLogNEI) stands.</p>
+</section>
+<section id="what-is-persisted-and-why">
+<h2>What is persisted, and why<a class="headerlink" href="#what-is-persisted-and-why" title="Link to this heading"></a></h2>
+<p>The general run-analysis path (<code class="docutils literal notranslate"><span class="pre">smaug-run-analysis</span></code>) works purely from
+<code class="docutils literal notranslate"><span class="pre">status.json</span></code> / <code class="docutils literal notranslate"><span class="pre">job_registry.json</span></code> / <code class="docutils literal notranslate"><span class="pre">run_spec.json</span></code> and therefore <strong>cannot</strong>
+speak about the trained GP — the fitted lengthscales, noise, outputscale, and
+the acquisition value are computed transiently each tick and dropped.
+<code class="docutils literal notranslate"><span class="pre">bo_diagnostics.json</span></code> fixes this by persisting those quantities <em>at the moment
+they exist</em>.</p>
+<p>The file is written to the run directory (peer of <code class="docutils literal notranslate"><span class="pre">status.json</span></code>), appended-to
+after each BO tick, atomically (temp file + rename), and capped/downsampled to
+bound growth. In the normal regime — records gated by simulation completions
+(minutes to hours each) — even multi-day campaigns produce at most a few hundred
+records, so the cap rarely binds.</p>
+<section id="persisted-files-updated-list">
+<h3>Persisted files (updated list)<a class="headerlink" href="#persisted-files-updated-list" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>Contents</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run_spec.json</span></code></p></td>
+<td><p>Resolved run config, including <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> and <code class="docutils literal notranslate"><span class="pre">diagnostics:</span></code> blocks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">status.json</span></code></p></td>
+<td><p>Aggregate snapshot (counts, best metric/params, resolved config)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">job_registry.json</span></code></p></td>
+<td><p>Per-trial raw params, metric, status, timings</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bo_diagnostics.json</span></code></p></td>
+<td><p><strong>Per-tick GP state + acquisition value + training geometry</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">events.log</span></code></p></td>
+<td><p>Free-form event timeline</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">toolpack.resolved.json</span></code></p></td>
+<td><p>Resolved toolpack snapshot</p></td>
+</tr>
+</tbody>
+</table>
+<p>See <code class="docutils literal notranslate"><span class="pre">.opencode/skills/smaug-bo-health/reference/bo-health-schema.md</span></code> for the
+exact <code class="docutils literal notranslate"><span class="pre">bo_diagnostics.json</span></code> schema.</p>
+</section>
+</section>
+<section id="the-diagnostics-run-spec-block">
+<h2>The <code class="docutils literal notranslate"><span class="pre">diagnostics:</span></code> run-spec block<a class="headerlink" href="#the-diagnostics-run-spec-block" title="Link to this heading"></a></h2>
+<p>Persistence is controlled by an optional <code class="docutils literal notranslate"><span class="pre">diagnostics:</span></code> block, validated like
+<code class="docutils literal notranslate"><span class="pre">optimizer:</span></code>. Omitting it (or any field) turns diagnostics <strong>on</strong> with defaults:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">diagnostics</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">            </span><span class="c1"># capture + persist per-tick diagnostics</span>
+<span class="w">  </span><span class="nt">max_ticks_retained</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span><span class="w">  </span><span class="c1"># backstop cap on retained records</span>
+<span class="w">  </span><span class="nt">downsample_factor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">     </span><span class="c1"># downsample older records when the cap binds (&gt;= 2)</span>
+</pre></div>
+</div>
+<p>The resolved block is persisted into <code class="docutils literal notranslate"><span class="pre">run_spec.json</span></code> and deep-merged on resume,
+exactly like <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code>.</p>
+</section>
+<section id="the-expected-distance-baseline-lengthscale-yardstick">
+<h2>The expected-distance baseline (lengthscale yardstick)<a class="headerlink" href="#the-expected-distance-baseline-lengthscale-yardstick" title="Link to this heading"></a></h2>
+<p>A fitted ARD lengthscale <span class="math notranslate nohighlight">\(\ell_i\)</span> is a distance in the same normalized units as
+the search space <span class="math notranslate nohighlight">\([0,1]^d\)</span>. To judge whether it is “big” or “small,” compare it
+to how far apart random points actually are in that dimension: the expected
+Euclidean distance between two i.i.d. uniform points,</p>
+<div class="math notranslate nohighlight">
+\[ \bar r_d = \mathbb{E}\,\lVert X - Y\rVert_2,\quad X,Y \sim \mathrm{Unif}([0,1]^d). \]</div>
+<p>This has a closed form (<code class="docutils literal notranslate"><span class="pre">smaug.reporting.bo_health.expected_unit_cube_distance</span></code>),
+with <span class="math notranslate nohighlight">\(\bar r_1 = 1/3\)</span>, <span class="math notranslate nohighlight">\(\bar r_2 \approx 0.5214\)</span>, <span class="math notranslate nohighlight">\(\bar r_3 \approx 0.6617\)</span>. It is
+stored once in the diagnostics <code class="docutils literal notranslate"><span class="pre">reference</span></code> block so analysis needs no SMAUG
+internals.</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(\ell_i \gg \bar r_d\)</span>: the model thinks the objective barely varies across the
+whole domain — <strong>oversmoothing</strong>, exploitation-heavy, and near-collinear kernel
+rows (a conditioning risk).</p></li>
+<li><p><span class="math notranslate nohighlight">\(\ell_i \ll \bar r_d\)</span>: the model de-correlates faster than points are spaced —
+the GP reverts to prior between points, the posterior std spikes, giving
+<strong>over-exploration</strong> and a multimodal acquisition surface.</p></li>
+</ul>
+<p>(See <a class="reference internal" href="surrogate_model.html#how-lengthscale-mechanistically-shapes-exploration-vs-exploitation"><span class="std std-ref">How lengthscale mechanistically shapes exploration vs.
+exploitation</span></a>.)</p>
+</section>
+<section id="the-diagnostics-a-g">
+<h2>The diagnostics (A-G)<a class="headerlink" href="#the-diagnostics-a-g" title="Link to this heading"></a></h2>
+<p>Each diagnostic is an explicit formula, names the BO mechanism it probes, and
+ends in a specific exposed knob and direction. <code class="docutils literal notranslate"><span class="pre">smaug</span> <span class="pre">diagnose</span></code> computes all
+seven and prioritizes recommendations by severity.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>ID</p></th>
+<th class="head"><p>What it measures</p></th>
+<th class="head"><p>Primary knob</p></th>
+<th class="head"><p>Direction</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A</p></td>
+<td><p>Lengthscale scale vs. <span class="math notranslate nohighlight">\(\bar r_d\)</span></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.model.lengthscale_prior.median</span></code></p></td>
+<td><p>decrease (oversmoothing) / increase (over-exploration)</p></td>
+</tr>
+<tr class="row-odd"><td><p>B</p></td>
+<td><p>ARD anisotropy — inactive parameters</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">space</span></code> (fix or widen a param, on resume)</p></td>
+<td><p>structural</p></td>
+</tr>
+<tr class="row-even"><td><p>C</p></td>
+<td><p>Posterior-uncertainty collapse vs. healthy convergence</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.model.lengthscale_prior.median</span></code> (+ <code class="docutils literal notranslate"><span class="pre">init_batch_size</span></code>/<code class="docutils literal notranslate"><span class="pre">total_evals</span></code>)</p></td>
+<td><p>decrease / raise</p></td>
+</tr>
+<tr class="row-odd"><td><p>D</p></td>
+<td><p>Numerical conditioning (“not p.d.”)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.model.cholesky_jitter</span></code> (+ <code class="docutils literal notranslate"><span class="pre">cholesky_max_tries</span></code>)</p></td>
+<td><p>increase</p></td>
+</tr>
+<tr class="row-even"><td><p>E</p></td>
+<td><p>Noise-floor appropriateness near the optimum</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.model.noise_floor</span></code></p></td>
+<td><p>decrease</p></td>
+</tr>
+<tr class="row-odd"><td><p>F</p></td>
+<td><p>Failure-region feedback</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">space</span></code> (narrow the offending bound, on resume)</p></td>
+<td><p>structural</p></td>
+</tr>
+<tr class="row-even"><td><p>G</p></td>
+<td><p>Acquisition-optimizer effort on spiky surfaces</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.acquisition.num_restarts</span></code> / <code class="docutils literal notranslate"><span class="pre">raw_samples</span></code></p></td>
+<td><p>increase (secondary)</p></td>
+</tr>
+</tbody>
+</table>
+<section id="a-lengthscale-scale">
+<h3>A. Lengthscale scale<a class="headerlink" href="#a-lengthscale-scale" title="Link to this heading"></a></h3>
+<p>Ratio <span class="math notranslate nohighlight">\(\rho_i = \ell_i / \bar r_d\)</span> (and <span class="math notranslate nohighlight">\(\overline{\ell}/\bar r_d\)</span>). <span class="math notranslate nohighlight">\(&gt; 3\)</span> ⇒
+oversmoothing (shorten the prior median); <span class="math notranslate nohighlight">\(&lt; 0.33\)</span> ⇒ over-exploration (lengthen
+it). Compare also to the BoTorch default median <span class="math notranslate nohighlight">\(e^{\sqrt 2}\sqrt d\)</span>.</p>
+</section>
+<section id="b-ard-anisotropy">
+<h3>B. ARD anisotropy<a class="headerlink" href="#b-ard-anisotropy" title="Link to this heading"></a></h3>
+<p>A parameter with <span class="math notranslate nohighlight">\(\ell_i &gt; 3\,\bar r_d\)</span> is one the GP has decided barely matters;
+qLogNEI stops varying it. Either a true insight (fix it, <code class="docutils literal notranslate"><span class="pre">low</span> <span class="pre">==</span> <span class="pre">high</span></code>) or too
+little signal (widen its bound). Both are <code class="docutils literal notranslate"><span class="pre">resume</span></code> space changes.</p>
+</section>
+<section id="c-posterior-uncertainty-collapse">
+<h3>C. Posterior-uncertainty collapse<a class="headerlink" href="#c-posterior-uncertainty-collapse" title="Link to this heading"></a></h3>
+<p>qLogNEI’s exploration term scales with the posterior std <span class="math notranslate nohighlight">\(s(x)\)</span>. A healthy run
+shows the acquisition value declining as the metric keeps improving. Acquisition
+declining <strong>while</strong> coverage is poor (<span class="math notranslate nohighlight">\(\text{mean pairwise dist} \ll \bar r_d\)</span>)
+<strong>and</strong> the metric is flat signals premature collapse — shorten the prior and/or
+add coverage.</p>
+</section>
+<section id="d-conditioning-vs-noise-floor">
+<h3>D. Conditioning vs. noise floor<a class="headerlink" href="#d-conditioning-vs-noise-floor" title="Link to this heading"></a></h3>
+<p>Clustered points + large lengthscales make kernel rows nearly identical, so
+Cholesky becomes ill-conditioned. This is <strong>numerical</strong>, not modeling: raise
+<code class="docutils literal notranslate"><span class="pre">cholesky_jitter</span></code> first. Raising <code class="docutils literal notranslate"><span class="pre">noise_floor</span></code> to “fix” it is the classic
+mistake — that smooths the posterior (a modeling change). See <a class="reference internal" href="surrogate_model.html#noise-floor-vs-cholesky-jitter-do-not-conflate"><span class="std std-ref">Noise floor vs.
+Cholesky jitter</span></a>.</p>
+</section>
+<section id="e-noise-floor">
+<h3>E. Noise floor<a class="headerlink" href="#e-noise-floor" title="Link to this heading"></a></h3>
+<p>Because <span class="math notranslate nohighlight">\(Y\)</span> is standardized, <code class="docutils literal notranslate"><span class="pre">noise_floor</span></code> is in units of the metric’s std. If
+the standardized best-vs-runner-up gap is <span class="math notranslate nohighlight">\(\lesssim \sqrt{\text{noise\_floor}}\)</span>,
+the floor may be smoothing away real differences — for near-deterministic sims,
+lower it.</p>
+</section>
+<section id="f-failure-region-feedback">
+<h3>F. Failure-region feedback<a class="headerlink" href="#f-failure-region-feedback" title="Link to this heading"></a></h3>
+<p>The objective GP is fit only on successful trials; there is no feasibility model
+yet. If recent proposals repeatedly land nearer a known failure than a known
+success, narrow the offending bound on <code class="docutils literal notranslate"><span class="pre">resume</span></code>. The principled fix is unknown
+binary constraints (see
+<code class="docutils literal notranslate"><span class="pre">dev_plans/unknown_binary_constraints_implementation_brief.md</span></code>).</p>
+</section>
+<section id="g-acquisition-optimizer-effort-soft">
+<h3>G. Acquisition-optimizer effort (soft)<a class="headerlink" href="#g-acquisition-optimizer-effort-soft" title="Link to this heading"></a></h3>
+<p>Short lengthscales make the acquisition surface bumpy; too few restarts can
+settle on poor local maxima (erratic acquisition values, near-duplicate
+proposals). Raise <code class="docutils literal notranslate"><span class="pre">num_restarts</span></code>/<code class="docutils literal notranslate"><span class="pre">raw_samples</span></code> — but this is lower-leverage than
+fixing the lengthscale prior (A).</p>
+</section>
+</section>
+<section id="using-it">
+<h2>Using it<a class="headerlink" href="#using-it" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Text report</span>
+smaug<span class="w"> </span>diagnose<span class="w"> </span>--run-dir<span class="w"> </span>&lt;dir&gt;
+
+<span class="c1"># Structured JSON (consumed by the smaug-bo-health skill)</span>
+smaug<span class="w"> </span>diagnose<span class="w"> </span>--run-dir<span class="w"> </span>&lt;dir&gt;<span class="w"> </span>--json
+</pre></div>
+</div>
+<p>When <code class="docutils literal notranslate"><span class="pre">bo_diagnostics.json</span></code> is absent (legacy or aborted-early runs), the report
+degrades to data-only signals and says so; resume the run to enable GP-aware
+health. For a narrative, physicist-friendly report with prioritized
+recommendations that hands off to <code class="docutils literal notranslate"><span class="pre">smaug-resume-run</span></code> to enact changes, use the
+<code class="docutils literal notranslate"><span class="pre">smaug-bo-health</span></code> skill.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="surrogate_model.html" class="btn btn-neutral float-left" title="The Surrogate Model: How SMAUG’s Bayesian Optimization Works" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="architecture.html" class="btn btn-neutral float-right" title="Software Architecture" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

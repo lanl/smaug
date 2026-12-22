@@ -1,0 +1,909 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>smaug.cli &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">smaug.cli</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for smaug.cli</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Commandline interface for optimization orchestrator.</span>
+
+<span class="sd">Subcommands:</span>
+
+<span class="sd">- submit: start an optimization run (foreground) using a toolpack + run spec.</span>
+<span class="sd">- submit-backend: submit the run to a SLURM backend (orchestrator runs under</span>
+<span class="sd">  ``sbatch``).</span>
+<span class="sd">- resume: resume an interrupted run, optionally changing the parameter space.</span>
+<span class="sd">- resume-backend: resume a run on the SLURM backend.</span>
+<span class="sd">- status: print status.json from a run directory.</span>
+<span class="sd">- logs: print events.log from a run directory (optionally follow).</span>
+<span class="sd">- stop: request the runner to stop (optionally cancel outstanding sim jobs).</span>
+<span class="sd">- export-csv: export completed-trial parameters and metrics to CSV.</span>
+<span class="sd">- diagnose: analyze BO health (lengthscales, exploration/exploitation balance,</span>
+<span class="sd">  conditioning) from bo_diagnostics.json and map findings to optimizer knobs.</span>
+
+<span class="sd">Examples::</span>
+
+<span class="sd">    smaug submit --toolpack examples/toy_cli/branin.toolpack.yaml \</span>
+<span class="sd">                 --run-spec examples/toy_cli/branin.run.yaml</span>
+<span class="sd">    smaug status --run-dir &lt;path-to-run-dir&gt;</span>
+<span class="sd">    smaug logs --run-dir &lt;path-to-run-dir&gt; --follow</span>
+<span class="sd">    smaug stop --run-dir &lt;path-to-run-dir&gt; --cancel-sim-jobs</span>
+
+<span class="sd">Note:</span>
+<span class="sd">    ``submit`` runs the orchestrator in the foreground. To run detached, use</span>
+<span class="sd">    your shell job control (e.g., add ``&amp;``) or use ``submit-backend`` to run</span>
+<span class="sd">    it under SLURM with ``sbatch``.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.orchestrator</span><span class="w"> </span><span class="kn">import</span> <span class="n">optimize_runner</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.orchestrator.sbatch_generator</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">load_submit_config</span><span class="p">,</span>
+    <span class="n">generate_sbatch_script</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.toolpack</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_toolpack</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.reporting.csv_export</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_params_metrics_csv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">smaug.reporting.bo_health</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_bo_health_report</span><span class="p">,</span> <span class="n">render_report_text</span>
+
+
+<div class="viewcode-block" id="cmd_submit">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_submit">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_submit</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Submission command function."""</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"--toolpack"</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">toolpack</span><span class="p">,</span> <span class="s2">"--run-spec"</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">status_interval</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--status-interval"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">status_interval</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">optimize_runner</span><span class="o">.</span><span class="n">main</span><span class="p">(</span><span class="n">args</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="parse_sbatch_output">
+<a class="viewcode-back" href="../../api.html#smaug.cli.parse_sbatch_output">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_sbatch_output</span><span class="p">(</span><span class="n">output</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Parse SLURM job ID from sbatch output.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        output: stdout from sbatch command</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Job ID as string</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If job ID cannot be parsed</span>
+<span class="sd">    """</span>
+    <span class="c1"># Expected format: "Submitted batch job 123456"</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"Submitted batch job (\d+)"</span><span class="p">,</span> <span class="n">output</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not parse job ID from sbatch output: </span><span class="si">{</span><span class="n">output</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="cmd_submit_backend">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_submit_backend">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_submit_backend</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Submit optimization job to SLURM backend."""</span>
+    <span class="c1"># Load all three YAML files</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">tp</span> <span class="o">=</span> <span class="n">load_toolpack</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">toolpack</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading toolpack: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">rs</span> <span class="o">=</span> <span class="n">optimize_runner</span><span class="o">.</span><span class="n">load_run_spec</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading run-spec: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">submit_config</span> <span class="o">=</span> <span class="n">load_submit_config</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">submit_config</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading submit-config: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="c1"># Extract parameters</span>
+    <span class="n">run_prefix</span> <span class="o">=</span> <span class="n">rs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_prefix"</span><span class="p">,</span> <span class="s2">"async_opt"</span><span class="p">)</span>
+    <span class="c1"># Validate the raw value before converting: str(None) would turn a missing</span>
+    <span class="c1"># key into the truthy string "None" and skip this check.</span>
+    <span class="n">raw_setup_tool</span> <span class="o">=</span> <span class="n">rs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"setup_tool_name"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_setup_tool</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">raw_setup_tool</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"Error: run spec missing 'setup_tool_name'"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+    <span class="n">setup_tool_name</span> <span class="o">=</span> <span class="n">raw_setup_tool</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">tick_seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">rs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tick_seconds"</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">))</span>
+
+    <span class="c1"># Prepare run directory (creates it, writes configs)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">run_dir</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">optimize_runner</span><span class="o">.</span><span class="n">prepare_run_directory</span><span class="p">(</span>
+            <span class="n">workspace</span><span class="o">=</span><span class="n">tp</span><span class="o">.</span><span class="n">workspace</span><span class="p">,</span>
+            <span class="n">run_prefix</span><span class="o">=</span><span class="n">run_prefix</span><span class="p">,</span>
+            <span class="n">setup_tool_name</span><span class="o">=</span><span class="n">setup_tool_name</span><span class="p">,</span>
+            <span class="n">toolpack_raw</span><span class="o">=</span><span class="n">tp</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span>
+            <span class="n">run_spec</span><span class="o">=</span><span class="n">rs</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error preparing run directory: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="c1"># Generate sbatch script</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">script_content</span> <span class="o">=</span> <span class="n">generate_sbatch_script</span><span class="p">(</span>
+            <span class="n">toolpack_path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">toolpack</span><span class="p">),</span>
+            <span class="n">run_spec_path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">),</span>
+            <span class="n">submit_config</span><span class="o">=</span><span class="n">submit_config</span><span class="p">,</span>
+            <span class="n">run_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">,</span>
+            <span class="n">tick_seconds</span><span class="o">=</span><span class="n">tick_seconds</span><span class="p">,</span>
+            <span class="n">run_prefix</span><span class="o">=</span><span class="n">run_prefix</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error generating sbatch script: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="c1"># Write script to run_dir/orchestrator.sbatch</span>
+    <span class="n">script_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"orchestrator.sbatch"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">script_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">script_content</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">script_path</span><span class="p">,</span> <span class="mo">0o755</span><span class="p">)</span>  <span class="c1"># Make executable</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error writing sbatch script: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="c1"># Submit via sbatch</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"sbatch"</span><span class="p">,</span> <span class="n">script_path</span><span class="p">],</span>
+            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CalledProcessError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error submitting job: </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">stderr</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">4</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"Error: 'sbatch' command not found. Is SLURM installed?"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">4</span>
+
+    <span class="c1"># Parse job ID from "Submitted batch job 123456"</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">job_id</span> <span class="o">=</span> <span class="n">parse_sbatch_output</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Warning: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"sbatch output: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">job_id</span> <span class="o">=</span> <span class="s2">"unknown"</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Submitted orchestrator as SLURM job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run directory: </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sbatch script: </span><span class="si">{</span><span class="n">script_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Track with: smaug status --run-dir </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Logs: smaug logs --run-dir </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2"> --follow"</span><span class="p">)</span>
+
+    <span class="c1"># Write job_id to run_dir/orchestrator_job_id.txt</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">orchestrator_jobID_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"orchestrator_job_id.txt"</span><span class="p">)</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">orchestrator_jobID_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Warning: Could not write orchestrator_job_id.txt: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Write submit_config to run_dir for traceability</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">submit_config_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"submit_config.json"</span><span class="p">)</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">submit_config_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">submit_config</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Warning: Could not write submit_config.json: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="mi">0</span></div>
+
+
+
+<div class="viewcode-block" id="cmd_resume_backend">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_resume_backend">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_resume_backend</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Resume optimization job on SLURM backend.</span>
+
+<span class="sd">    Frontend (login-node) counterpart to ``cmd_resume``. Rather than running the</span>
+<span class="sd">    resume in the foreground, this generates a fresh sbatch script that, when run</span>
+<span class="sd">    on the compute node, re-attaches to the existing run directory and continues</span>
+<span class="sd">    optimization from the saved state.</span>
+
+<span class="sd">    Design notes for future developers:</span>
+
+<span class="sd">    - The generated script invokes ``optimize_runner`` with the top-level</span>
+<span class="sd">      ``--resume`` dispatch flag so the compute-node process routes to</span>
+<span class="sd">      ``resume_main`` (not ``main``). See ``optimize_runner._dispatch``.</span>
+<span class="sd">    - We validate any requested parameter-space change *here* (fail-fast) before</span>
+<span class="sd">      submitting to SLURM, so the user gets immediate feedback instead of</span>
+<span class="sd">      discovering an invalid space edit only after the batch job starts and</span>
+<span class="sd">      fails. The authoritative merge/validation still runs again inside</span>
+<span class="sd">      ``resume_main`` on the compute node; this early check simply mirrors it.</span>
+<span class="sd">    """</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">)</span>
+
+    <span class="c1"># Validate run directory exists</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run directory not found: </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="c1"># Load toolpack. We keep the resolved agent around so we can reuse the</span>
+    <span class="c1"># existing, well-tested merge/validation logic (merge_run_specs) for the</span>
+    <span class="c1"># fail-fast space-change check below.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">tp</span> <span class="o">=</span> <span class="n">load_toolpack</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">toolpack</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading toolpack: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="c1"># Load submit_config: use provided or load from run_dir</span>
+    <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">submit_config</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">submit_config</span> <span class="o">=</span> <span class="n">load_submit_config</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">submit_config</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading submit-config: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">2</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># Try to load saved submit_config.json from run_dir</span>
+        <span class="n">saved_config_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"submit_config.json"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">saved_config_path</span><span class="p">):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: No submit_config.json found in </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="s2">"Please provide --submit-config argument"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">2</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">saved_config_path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">submit_config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading saved submit_config.json: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="c1"># Load base run spec from run directory</span>
+    <span class="n">base_spec_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"run_spec.json"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">base_spec_path</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: run_spec.json not found in </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">base_spec</span> <span class="o">=</span> <span class="n">optimize_runner</span><span class="o">.</span><span class="n">load_run_spec</span><span class="p">(</span><span class="n">base_spec_path</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading base run_spec.json: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="c1"># Load override spec if provided</span>
+    <span class="n">override_spec</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">override_spec</span> <span class="o">=</span> <span class="n">optimize_runner</span><span class="o">.</span><span class="n">load_run_spec</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error loading override run-spec: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="c1"># Build the space-change policy from the CLI flags. This is the SAME policy</span>
+    <span class="c1"># that will be forwarded (as sbatch flags) to resume_main on the compute</span>
+    <span class="c1"># node, so validating with it here guarantees the frontend and backend agree.</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">smaug.agents.async_simoptagent</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">AsyncSimOptAgent</span><span class="p">,</span>
+        <span class="n">SpaceChangePolicy</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">new_param_default</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"--new-param-default must be between 0.0 and 1.0"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="n">policy</span> <span class="o">=</span> <span class="n">SpaceChangePolicy</span><span class="p">(</span>
+        <span class="n">allow_additions</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">allow_space_additions</span><span class="p">),</span>
+        <span class="n">allow_removals</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">allow_space_removals</span><span class="p">),</span>
+        <span class="n">default_new_param_normalized</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">new_param_default</span><span class="p">),</span>
+    <span class="p">)</span>
+
+    <span class="c1"># Fail-fast validation: reuse the existing merge_run_specs logic to confirm</span>
+    <span class="c1"># the requested space changes are permitted by the policy before we bother</span>
+    <span class="c1"># generating and submitting an sbatch job. We build a lightweight agent from</span>
+    <span class="c1"># the already-loaded toolpack (mirroring resume_main) so we exercise the same</span>
+    <span class="c1"># code path the backend will use.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">sim_agent</span> <span class="o">=</span> <span class="n">tp</span><span class="o">.</span><span class="n">create_async_simagent</span><span class="p">()</span>
+        <span class="n">validation_agent</span> <span class="o">=</span> <span class="n">AsyncSimOptAgent</span><span class="p">(</span>
+            <span class="n">workspace</span><span class="o">=</span><span class="n">tp</span><span class="o">.</span><span class="n">workspace</span><span class="p">,</span>
+            <span class="n">sim_agent</span><span class="o">=</span><span class="n">sim_agent</span><span class="p">,</span>
+            <span class="n">override_subagent_workspaces</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">merged_spec</span> <span class="o">=</span> <span class="n">validation_agent</span><span class="o">.</span><span class="n">merge_run_specs</span><span class="p">(</span><span class="n">base_spec</span><span class="p">,</span> <span class="n">override_spec</span><span class="p">,</span> <span class="n">policy</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="c1"># Policy violation (e.g., disallowed additions/removals). Surface the</span>
+        <span class="c1"># precise reason so the user can add the appropriate --allow-* flag.</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: invalid parameter-space change on resume: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error validating resume run-spec: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="c1"># Extract parameters for script generation from the merged spec so the</span>
+    <span class="c1"># generated job name / cadence reflect any overrides the user supplied.</span>
+    <span class="n">run_prefix</span> <span class="o">=</span> <span class="n">merged_spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_prefix"</span><span class="p">,</span> <span class="s2">"async_opt"</span><span class="p">)</span>
+    <span class="n">tick_seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">merged_spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tick_seconds"</span><span class="p">,</span> <span class="mf">15.0</span><span class="p">))</span>
+
+    <span class="c1"># Generate new sbatch script in resume mode. Pass run_spec_path only when an</span>
+    <span class="c1"># override was supplied; otherwise resume_main loads the saved base spec.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">rs_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">)</span> <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">script_content</span> <span class="o">=</span> <span class="n">generate_sbatch_script</span><span class="p">(</span>
+            <span class="n">toolpack_path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">toolpack</span><span class="p">),</span>
+            <span class="n">run_spec_path</span><span class="o">=</span><span class="n">rs_path</span><span class="p">,</span>
+            <span class="n">submit_config</span><span class="o">=</span><span class="n">submit_config</span><span class="p">,</span>
+            <span class="n">run_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">,</span>
+            <span class="n">tick_seconds</span><span class="o">=</span><span class="n">tick_seconds</span><span class="p">,</span>
+            <span class="n">run_prefix</span><span class="o">=</span><span class="n">run_prefix</span><span class="p">,</span>
+            <span class="n">resume</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">space_change_policy</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"allow_additions"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">allow_space_additions</span><span class="p">),</span>
+                <span class="s2">"allow_removals"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">allow_space_removals</span><span class="p">),</span>
+                <span class="s2">"new_param_default"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">new_param_default</span><span class="p">),</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error generating sbatch script: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="c1"># Write script to run_dir/orchestrator_resume.sbatch</span>
+    <span class="n">script_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"orchestrator_resume.sbatch"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">script_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">script_content</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">script_path</span><span class="p">,</span> <span class="mo">0o755</span><span class="p">)</span>  <span class="c1"># Make executable</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error writing sbatch script: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="c1"># Submit via sbatch</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"sbatch"</span><span class="p">,</span> <span class="n">script_path</span><span class="p">],</span>
+            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CalledProcessError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error submitting job: </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">stderr</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">4</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"Error: 'sbatch' command not found. Is SLURM installed?"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">4</span>
+
+    <span class="c1"># Parse job ID</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">job_id</span> <span class="o">=</span> <span class="n">parse_sbatch_output</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Warning: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"sbatch output: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">job_id</span> <span class="o">=</span> <span class="s2">"unknown"</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Resumed orchestrator as SLURM job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run directory: </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sbatch script: </span><span class="si">{</span><span class="n">script_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Track with: smaug status --run-dir </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Logs: smaug logs --run-dir </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2"> --follow"</span><span class="p">)</span>
+
+    <span class="c1"># Write job_id to run_dir/orchestrator_resume_job_id.txt</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">resume_jobID_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"orchestrator_resume_job_id.txt"</span><span class="p">)</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">resume_jobID_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Warning: Could not write orchestrator_resume_job_id.txt: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Update submit_config in run_dir if a new one was provided</span>
+    <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">submit_config</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">submit_json_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"submit_config.json"</span><span class="p">)</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">submit_json_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">submit_config</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Warning: Could not update submit_config.json: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="mi">0</span></div>
+
+
+
+<div class="viewcode-block" id="cmd_resume">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_resume">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_resume</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Resume command function.</span>
+
+<span class="sd">    Builds an argument list from the parsed namespace and delegates to</span>
+<span class="sd">    :func:`smaug.orchestrator.optimize_runner.resume_main` which performs the</span>
+<span class="sd">    resume workflow. Flags control space-change policy behavior and status</span>
+<span class="sd">    cadence.</span>
+<span class="sd">    """</span>
+    <span class="n">args</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"--toolpack"</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">toolpack</span><span class="p">,</span> <span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"run_spec"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--run-spec"</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">run_spec</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">status_interval</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--status-interval"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">status_interval</span><span class="p">)]</span>
+
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"allow_space_additions"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--allow-space-additions"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"allow_space_removals"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"--allow-space-removals"</span><span class="p">)</span>
+
+    <span class="c1"># new_param_default may be provided; always include the flag with a string</span>
+    <span class="c1"># representation so resume_main can validate the range.</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"new_param_default"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--new-param-default"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">new_param_default</span><span class="p">)]</span>
+
+    <span class="k">return</span> <span class="n">optimize_runner</span><span class="o">.</span><span class="n">resume_main</span><span class="p">(</span><span class="n">args</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_load_json</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="cmd_status">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_status">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_status</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Status command function."""</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="n">status_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"status.json"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">status_path</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"status.json not found in </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">_load_json</span><span class="p">(</span><span class="n">status_path</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error reading status.json: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span></div>
+
+
+
+<div class="viewcode-block" id="cmd_logs">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_logs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_logs</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Log monitoring function."""</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="n">log_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"events.log"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">log_path</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"events.log not found in </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="c1"># Print current contents</span>
+            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
+                <span class="nb">print</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">())</span>
+
+            <span class="k">if</span> <span class="n">ns</span><span class="o">.</span><span class="n">follow</span><span class="p">:</span>
+                <span class="c1"># Follow new lines</span>
+                <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+                    <span class="n">where</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">tell</span><span class="p">()</span>
+                    <span class="n">line</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
+                        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
+                        <span class="n">f</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="nb">print</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">())</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error reading events.log: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span></div>
+
+
+
+<div class="viewcode-block" id="cmd_stop">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_stop">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_stop</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Optimization cancellation function."""</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run directory not found: </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="n">stop_flag</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">"stop.flag"</span><span class="p">)</span>
+    <span class="c1"># A user-initiated stop records cancel_reason="user" so the orchestrator</span>
+    <span class="c1"># (and resume logic) know these jobs were killed on purpose and should NOT</span>
+    <span class="c1"># be auto-resubmitted on resume. This distinguishes it from the signal-</span>
+    <span class="c1"># driven walltime shutdown, which uses "orchestrator_walltime".</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"cancel_jobs"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">cancel_sim_jobs</span><span class="p">),</span> <span class="s2">"cancel_reason"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">stop_flag</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stop requested. cancel_jobs=</span><span class="si">{</span><span class="n">payload</span><span class="p">[</span><span class="s1">'cancel_jobs'</span><span class="p">]</span><span class="si">}</span><span class="s2"> | flag=</span><span class="si">{</span><span class="n">stop_flag</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"The runner will detect this and stop on its next tick."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error writing stop flag: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_run_dir</span><span class="p">(</span><span class="n">run_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="n">ok</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run directory not found: </span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+
+<div class="viewcode-block" id="cmd_export_csv">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_export_csv">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_export_csv</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Export a CSV of parameters and metric values for a run directory."""</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_check_run_dir</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="n">out_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"out"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">csv_path</span> <span class="o">=</span> <span class="n">export_params_metrics_csv</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="n">out_path</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Wrote CSV of params/metrics to: </span><span class="si">{</span><span class="n">csv_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"job_registry.json not found: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">2</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error writing CSV: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span></div>
+
+
+
+<div class="viewcode-block" id="cmd_diagnose">
+<a class="viewcode-back" href="../../api.html#smaug.cli.cmd_diagnose">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cmd_diagnose</span><span class="p">(</span><span class="n">ns</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Analyze BO health for a run directory and print/write the report.</span>
+
+<span class="sd">    Reads ``bo_diagnostics.json`` (plus ``run_spec.json`` / ``job_registry.json``)</span>
+<span class="sd">    from the run directory, computes the health diagnostics, and renders the</span>
+<span class="sd">    report as text (default) or structured JSON (``--json``). Follows the</span>
+<span class="sd">    :func:`cmd_export_csv` pattern.</span>
+<span class="sd">    """</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_check_run_dir</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+        <span class="k">return</span> <span class="mi">2</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">report</span> <span class="o">=</span> <span class="n">build_bo_health_report</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error building BO health report: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">3</span>
+
+    <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)):</span>
+        <span class="n">content</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">content</span> <span class="o">=</span> <span class="n">render_report_text</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+
+    <span class="n">out</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="s2">"out"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">out</span><span class="p">:</span>
+        <span class="n">out_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">out_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Wrote BO health report to: </span><span class="si">{</span><span class="n">out_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error writing report: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">3</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mi">0</span></div>
+
+
+
+<div class="viewcode-block" id="build_parser">
+<a class="viewcode-back" href="../../api.html#smaug.cli.build_parser">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_parser</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""CLI argument parser generation."""</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span><span class="n">prog</span><span class="o">=</span><span class="s2">"smaug"</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"SMAUG CLI"</span><span class="p">)</span>
+    <span class="n">sub</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">add_subparsers</span><span class="p">(</span><span class="n">dest</span><span class="o">=</span><span class="s2">"cmd"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="c1"># submit</span>
+    <span class="n">p_submit</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span><span class="s2">"submit"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Start an optimization run (foreground)"</span><span class="p">)</span>
+    <span class="n">p_submit</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--toolpack"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to toolpack YAML"</span><span class="p">)</span>
+    <span class="n">p_submit</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-spec"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run spec YAML"</span><span class="p">)</span>
+    <span class="n">p_submit</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--status-interval"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Seconds between status writes (defaults to tick_seconds)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_submit</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_submit</span><span class="p">)</span>
+
+    <span class="c1"># submit-backend</span>
+    <span class="n">p_submit_backend</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
+        <span class="s2">"submit-backend"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Submit optimization job to SLURM backend"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_submit_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--toolpack"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to toolpack YAML"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_submit_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--run-spec"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run spec YAML"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_submit_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--submit-config"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to submit_opt.yaml (SLURM backend config)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_submit_backend</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_submit_backend</span><span class="p">)</span>
+
+    <span class="c1"># resume</span>
+    <span class="n">p_resume</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
+        <span class="s2">"resume"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Resume an existing optimization run (attach to run dir)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--toolpack"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to toolpack YAML"</span><span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--run-spec"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Optional override run-spec YAML to merge with saved spec"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--status-interval"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Seconds between status writes (defaults to tick_seconds)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--allow-space-additions"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Allow added parameters when resuming"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--allow-space-removals"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Allow removed parameters when resuming"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--new-param-default"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Default normalized value for newly added params (0..1)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_resume</span><span class="p">)</span>
+
+    <span class="c1"># resume-backend</span>
+    <span class="n">p_resume_backend</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
+        <span class="s2">"resume-backend"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Resume optimization job on SLURM backend"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--toolpack"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to toolpack YAML"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--run-dir"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--submit-config"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to submit_opt.yaml (default: use saved config from run_dir)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--run-spec"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Optional override run-spec YAML to merge with saved spec"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--allow-space-additions"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Allow added parameters when resuming"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--allow-space-removals"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Allow removed parameters when resuming"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--new-param-default"</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Default normalized value for newly added params (0..1)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_resume_backend</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_resume_backend</span><span class="p">)</span>
+
+    <span class="c1"># status</span>
+    <span class="n">p_status</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Print status.json from a run dir"</span><span class="p">)</span>
+    <span class="n">p_status</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">)</span>
+    <span class="n">p_status</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_status</span><span class="p">)</span>
+
+    <span class="c1"># logs</span>
+    <span class="n">p_logs</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span><span class="s2">"logs"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Print events.log (optionally follow)"</span><span class="p">)</span>
+    <span class="n">p_logs</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">)</span>
+    <span class="n">p_logs</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--follow"</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Follow log output"</span><span class="p">)</span>
+    <span class="n">p_logs</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_logs</span><span class="p">)</span>
+
+    <span class="c1"># stop</span>
+    <span class="n">p_stop</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span><span class="s2">"stop"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Request stop for a run (writes stop.flag)"</span><span class="p">)</span>
+    <span class="n">p_stop</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">)</span>
+    <span class="n">p_stop</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--cancel-sim-jobs"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Also request cancellation of outstanding sim jobs"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_stop</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_stop</span><span class="p">)</span>
+
+    <span class="c1"># export-csv</span>
+    <span class="n">p_export</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
+        <span class="s2">"export-csv"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Export CSV of params and metrics from a run directory"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_export</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">)</span>
+    <span class="n">p_export</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--out"</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Output CSV path (defaults to &lt;run-dir&gt;/metrics.csv)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_export</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_export_csv</span><span class="p">)</span>
+
+    <span class="c1"># diagnose</span>
+    <span class="n">p_diagnose</span> <span class="o">=</span> <span class="n">sub</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
+        <span class="s2">"diagnose"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Analyze BO health (lengthscales, exploration, conditioning)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_diagnose</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--run-dir"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to run directory"</span><span class="p">)</span>
+    <span class="n">p_diagnose</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--out"</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Write the report to this path instead of stdout"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_diagnose</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--json"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Emit the structured BoHealthReport as JSON (for skills/tools)"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">p_diagnose</span><span class="o">.</span><span class="n">set_defaults</span><span class="p">(</span><span class="n">func</span><span class="o">=</span><span class="n">cmd_diagnose</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">p</span></div>
+
+
+
+<div class="viewcode-block" id="main">
+<a class="viewcode-back" href="../../api.html#smaug.cli.main">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Parse arguments and run program."""</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">build_parser</span><span class="p">()</span>
+    <span class="n">ns</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ns</span><span class="o">.</span><span class="n">func</span><span class="p">(</span><span class="n">ns</span><span class="p">)</span></div>
+
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

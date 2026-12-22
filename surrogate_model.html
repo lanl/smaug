@@ -1,0 +1,732 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Surrogate Model: How SMAUG’s Bayesian Optimization Works &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Evaluating BO health" href="surrogate_model_diagnostics.html" />
+    <link rel="prev" title="AsyncSimOptAgent" href="agents/async_simoptagent.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#the-optimization-loop-at-a-glance">The optimization loop, at a glance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#step-1-the-search-space-inputs-are-normalized-outputs-are-standardized">Step 1: The search space – inputs are normalized, outputs are standardized</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#inputs-normalized-to-the-unit-hypercube">Inputs: normalized to the unit hypercube</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#outputs-standardized">Outputs: standardized</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#step-2-the-gaussian-process-surrogate">Step 2: The Gaussian Process surrogate</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#the-kernel-and-the-lengthscale">The kernel and the lengthscale</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-priors-on-the-hyperparameters">The priors on the hyperparameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-observation-noise-modeling-vs-numerical-conditioning">The observation noise: modeling vs. numerical conditioning</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#step-3-the-acquisition-function-qlognoisyexpectedimprovement">Step 3: The acquisition function – qLogNoisyExpectedImprovement</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#the-gp-posterior-is-the-only-thing-the-acquisition-sees">The GP posterior is the only thing the acquisition sees</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#what-qlognei-computes">What qLogNEI computes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#how-lengthscale-mechanistically-shapes-exploration-vs-exploitation">How lengthscale mechanistically shapes exploration vs. exploitation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-dependency-chain">The dependency chain</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#summary-of-assumptions">Summary of assumptions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#practical-implications">Practical implications</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#tuning-the-lengthscale-prior">Tuning the lengthscale prior</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#noise-floor-vs-cholesky-jitter-do-not-conflate">Noise floor vs. Cholesky jitter (do not conflate)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#the-optimizer-block-what-every-knob-does">The <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> block: what every knob does</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#optimizer-acquisition-how-hard-smaug-searches-the-acquisition-surface"><code class="docutils literal notranslate"><span class="pre">optimizer.acquisition</span></code> – how hard SMAUG searches the acquisition surface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#optimizer-model-what-the-gp-believes"><code class="docutils literal notranslate"><span class="pre">optimizer.model</span></code> – what the GP believes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#optimizer-sobol-the-initial-space-filling-design"><code class="docutils literal notranslate"><span class="pre">optimizer.sobol</span></code> – the initial space-filling design</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#a-deliberately-reduced-design-space">A deliberately reduced design space</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#evaluating-bo-health">Evaluating BO health</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/surrogate_model.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="the-surrogate-model-how-smaug-s-bayesian-optimization-works">
+<span id="the-surrogate-model-how-smaugs-bayesian-optimization-works"></span><h1>The Surrogate Model: How SMAUG’s Bayesian Optimization Works<a class="headerlink" href="#the-surrogate-model-how-smaug-s-bayesian-optimization-works" title="Link to this heading"></a></h1>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading"></a></h2>
+<p>SMAUG optimizes expensive simulations with <strong>Bayesian optimization (BO)</strong>. Because each
+simulation may take hours to days, SMAUG does not optimize the simulation directly. Instead it
+fits a cheap probabilistic <strong>surrogate model</strong> – a Gaussian Process (GP) – to the
+observations collected so far, and then chooses the next simulation to run by maximizing an
+<strong>acquisition function</strong> defined on that surrogate.</p>
+<p>This page documents, concretely and mathematically, <em>what</em> surrogate SMAUG currently builds,
+<em>what assumptions are baked into it</em>, and <em>how those assumptions mechanistically shape which
+parameters get explored next</em>. It is intended for computational scientists who want to
+understand – and eventually tune – the optimizer’s behavior, not just use it as a black box.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The specific defaults quoted below (kernel type, priors, their parameters) are inherited from
+<strong>BoTorch/GPyTorch</strong> and are <strong>version-dependent</strong>. The values here were verified against
+<strong>botorch 0.18.1 / gpytorch 1.15.2</strong>. The <em>mechanisms</em> described are stable across versions;
+the exact numbers may drift as those libraries evolve. Where a number matters, it is derived
+from a formula so you can recompute it for your installed version.</p>
+</div>
+<p>The implementation lives entirely in
+<code class="docutils literal notranslate"><span class="pre">src/smaug/agents/async_simoptagent.py</span></code>, principally in <code class="docutils literal notranslate"><span class="pre">_build_train_data</span></code>, <code class="docutils literal notranslate"><span class="pre">_fit_model</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">_propose_one</span></code>.</p>
+</section>
+<hr class="docutils" />
+<section id="the-optimization-loop-at-a-glance">
+<h2>The optimization loop, at a glance<a class="headerlink" href="#the-optimization-loop-at-a-glance" title="Link to this heading"></a></h2>
+<p>Each orchestration tick does the following (see <a class="reference internal" href="architecture.html"><span class="doc">Software Architecture</span></a>):</p>
+<ol class="arabic simple">
+<li><p>Collect newly completed trials and their scalar metrics.</p></li>
+<li><p>Build training data <span class="math notranslate nohighlight">\((X, y)\)</span> from all successful trials.</p></li>
+<li><p>Fit a GP surrogate to <span class="math notranslate nohighlight">\((X, y)\)</span>.</p></li>
+<li><p>Maximize the acquisition function over the search space to propose the next point(s).</p></li>
+<li><p>Submit the proposed simulation(s), keeping the concurrency pool full.</p></li>
+</ol>
+<p>Steps 2–4 are where the modeling assumptions live, and they are the subject of this page.</p>
+</section>
+<hr class="docutils" />
+<section id="step-1-the-search-space-inputs-are-normalized-outputs-are-standardized">
+<span id="step-1-the-search-space----inputs-are-normalized-outputs-are-standardized"></span><h2>Step 1: The search space – inputs are normalized, outputs are standardized<a class="headerlink" href="#step-1-the-search-space-inputs-are-normalized-outputs-are-standardized" title="Link to this heading"></a></h2>
+<p>Before any GP is fit, SMAUG transforms both the parameters and the objective.</p>
+<section id="inputs-normalized-to-the-unit-hypercube">
+<h3>Inputs: normalized to the unit hypercube<a class="headerlink" href="#inputs-normalized-to-the-unit-hypercube" title="Link to this heading"></a></h3>
+<p>Every tunable parameter is linearly mapped into <span class="math notranslate nohighlight">\([0, 1]\)</span> by <code class="docutils literal notranslate"><span class="pre">_SpaceCodec</span></code> so that the GP
+always operates in the normalized cube <span class="math notranslate nohighlight">\([0, 1]^d\)</span>, where <span class="math notranslate nohighlight">\(d\)</span> is the number of parameters:</p>
+<ul class="simple">
+<li><p><strong>real</strong> <span class="math notranslate nohighlight">\(x = (v - \text{low}) / (\text{high} - \text{low})\)</span></p></li>
+<li><p><strong>int</strong> analogous, using the integer bounds</p></li>
+<li><p><strong>categorical</strong> encoded as index <span class="math notranslate nohighlight">\(/ (\text{n\_choices} - 1)\)</span></p></li>
+</ul>
+<p>Points are also clamped away from the exact boundary by <span class="math notranslate nohighlight">\(\varepsilon = 10^{-6}\)</span>, and exact
+duplicate inputs are merged (their objective values averaged).</p>
+</section>
+<section id="outputs-standardized">
+<h3>Outputs: standardized<a class="headerlink" href="#outputs-standardized" title="Link to this heading"></a></h3>
+<p>The scalar metric <span class="math notranslate nohighlight">\(y\)</span> is standardized to approximately zero mean and unit standard deviation
+before fitting:</p>
+<div class="math notranslate nohighlight">
+\[y \leftarrow \frac{y - \operatorname{mean}(y)}{\operatorname{std}(y)} .\]</div>
+<p>Minimization problems are handled by negating the metric so the optimizer always maximizes
+internally.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p><strong>Assumption 1 – comparable, normalized axes.</strong> Because inputs are normalized, a “distance” of
+<span class="math notranslate nohighlight">\(0.1\)</span> means the same thing (10% of the parameter’s range) in <em>every</em> dimension. This is what
+makes a <em>single shared prior</em> on the model’s lengthscales (below) meaningful. It also means all
+lengthscales quoted in this document are <strong>fractions of a parameter’s full range</strong>, not physical
+units.</p>
+<p><strong>What SMAUG does <em>not</em> do:</strong> it normalizes the <em>space</em> in which lengthscales live, but it does
+<strong>not</strong> itself set or constrain those lengthscales – it delegates entirely to the surrogate’s
+defaults (see Step 2).</p>
+</div>
+</section>
+</section>
+<hr class="docutils" />
+<section id="step-2-the-gaussian-process-surrogate">
+<h2>Step 2: The Gaussian Process surrogate<a class="headerlink" href="#step-2-the-gaussian-process-surrogate" title="Link to this heading"></a></h2>
+<p>SMAUG places a GP prior on the (standardized) objective,
+<span class="math notranslate nohighlight">\(f \sim \mathcal{GP}(m, k)\)</span>, and assumes noisy observations
+<span class="math notranslate nohighlight">\(y = f(x) + \varepsilon\)</span>, with <span class="math notranslate nohighlight">\(\varepsilon \sim \mathcal{N}(0, \sigma^2)\)</span>.</p>
+<p>Fitting the model means choosing the kernel hyperparameters and noise variance by maximizing
+the (log) marginal likelihood – an empirical-Bayes / MAP step performed by GPyTorch. SMAUG
+constructs the model with BoTorch’s <code class="docutils literal notranslate"><span class="pre">SingleTaskGP</span></code> and <strong>does not override the kernel, priors,
+or mean</strong>, so all of those come from BoTorch defaults.</p>
+<section id="the-kernel-and-the-lengthscale">
+<h3>The kernel and the lengthscale<a class="headerlink" href="#the-kernel-and-the-lengthscale" title="Link to this heading"></a></h3>
+<p>The covariance function (kernel) is where the crucial hyperparameters – the <strong>lengthscales</strong>
+– live. Define the anisotropic scaled distance between two points <span class="math notranslate nohighlight">\(x, x' \in [0,1]^d\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[r(x, x') = \sqrt{\sum_{i=1}^{d} \frac{(x_i - x'_i)^2}{\ell_i^2}} ,\]</div>
+<p>where <span class="math notranslate nohighlight">\(\ell = (\ell_1, \dots, \ell_d)\)</span> are the <strong>lengthscales</strong>, one per input dimension. The
+lengthscale <span class="math notranslate nohighlight">\(\ell_i\)</span> is the distance – as a fraction of parameter <span class="math notranslate nohighlight">\(i\)</span>’s range – over which the
+objective’s values become effectively uncorrelated along that axis.</p>
+<p>The current BoTorch default kernel is the <strong>RBF (squared-exponential)</strong> kernel:</p>
+<div class="math notranslate nohighlight">
+\[k_{\text{RBF}}(x, x') = \sigma_f^2 \, \exp\!\left(-\tfrac{1}{2}\, r(x, x')^2\right) .\]</div>
+<p>For reference, the <strong>Matérn-5/2</strong> kernel (a common alternative, and BoTorch’s default in older
+versions) is:</p>
+<div class="math notranslate nohighlight">
+\[k_{5/2}(x, x') = \sigma_f^2 \left(1 + \sqrt{5}\,r + \tfrac{5}{3} r^2\right)
+                 \exp\!\left(-\sqrt{5}\,r\right) .\]</div>
+<p>Here <span class="math notranslate nohighlight">\(\sigma_f^2\)</span> is the <strong>outputscale</strong>. (In the current default, <code class="docutils literal notranslate"><span class="pre">SingleTaskGP</span></code> uses a bare
+<code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code> with no <code class="docutils literal notranslate"><span class="pre">ScaleKernel</span></code> wrapper, since it standardizes <span class="math notranslate nohighlight">\(y\)</span> internally; older versions
+wrapped the kernel in a <code class="docutils literal notranslate"><span class="pre">ScaleKernel</span></code> carrying <span class="math notranslate nohighlight">\(\sigma_f^2\)</span>.)</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p><strong>Assumption 2 – ARD (per-dimension) lengthscales, learned from data.</strong> The kernel is
+<strong>ARD</strong>: <span class="math notranslate nohighlight">\(\ell\)</span> is a <em>vector</em>, one learned lengthscale per parameter. The model can therefore
+decide that some parameters matter more than others – a small <span class="math notranslate nohighlight">\(\ell_i\)</span> means “the objective
+changes quickly along axis <span class="math notranslate nohighlight">\(i\)</span>” (influential), a large <span class="math notranslate nohighlight">\(\ell_i\)</span> means “the objective barely
+depends on axis <span class="math notranslate nohighlight">\(i\)</span>” (nearly ignored). The lengthscales are <strong>learned</strong> (MAP), not fixed.</p>
+</div>
+</section>
+<section id="the-priors-on-the-hyperparameters">
+<h3>The priors on the hyperparameters<a class="headerlink" href="#the-priors-on-the-hyperparameters" title="Link to this heading"></a></h3>
+<p>The lengthscales are learned, but softly regularized by a prior. As of botorch 0.18.1 the
+default is a <strong>log-normal</strong> prior applied <em>identically</em> to every dimension:</p>
+<div class="math notranslate nohighlight">
+\[\log \ell_i \sim \mathcal{N}(\mu_\ell, \, s_\ell^2),
+\qquad
+\mu_\ell = \sqrt{2} + \tfrac{1}{2}\ln d,
+\qquad
+s_\ell = \sqrt{3} .\]</div>
+<p>The observation noise has its own log-normal prior, <span class="math notranslate nohighlight">\(\log \sigma^2 \sim \mathcal{N}(-4, 1)\)</span>.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p><strong>Assumption 3 – an isotropic but dimension-scaled lengthscale prior.</strong> The prior is
+<em>isotropic</em> in the sense that the same distribution is placed on every <span class="math notranslate nohighlight">\(\ell_i\)</span> (the fitted
+values still differ per dimension – that is ARD). It is also <strong>dimension-scaled</strong>: <span class="math notranslate nohighlight">\(\mu_\ell\)</span>
+grows with <span class="math notranslate nohighlight">\(d\)</span>, so the prior’s central lengthscale grows like <span class="math notranslate nohighlight">\(\sqrt{d}\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\text{median}(\ell_i) = e^{\mu_\ell} = e^{\sqrt 2}\sqrt{d} \approx 4.11\sqrt{d},
+\qquad
+\text{mode}(\ell_i) = e^{\mu_\ell - s_\ell^2} \approx 0.205\sqrt{d}.\]</div>
+<p><strong>Why this default exists.</strong> In high dimensions, random points in <span class="math notranslate nohighlight">\([0,1]^d\)</span> spread out –
+typical pairwise distances grow like <span class="math notranslate nohighlight">\(\sqrt{d/6}\)</span>. A prior centered on small lengthscales would
+then make <em>every</em> pair of points look uncorrelated, and the GP would fail to generalize. Scaling
+the prior lengthscale up with <span class="math notranslate nohighlight">\(\sqrt{d}\)</span> keeps the scaled distances <span class="math notranslate nohighlight">\(r\)</span> in a useful range. This
+default comes from Hvarfner et al., <em>“Vanilla Bayesian Optimization Performs Great in High
+Dimensions”</em> (2024).</p>
+<p><strong>The catch (a real assumption to be aware of).</strong> On normalized <span class="math notranslate nohighlight">\([0,1]\)</span> inputs, a <em>median</em>
+lengthscale of <span class="math notranslate nohighlight">\(\approx 4.11\sqrt d\)</span> is <strong>several times the full width of the domain</strong>. This
+encodes a strong prior belief that the objective is <strong>smooth and slowly varying across the whole
+range</strong>. That is often helpful – and especially so in high <span class="math notranslate nohighlight">\(d\)</span> – but for <strong>low-dimensional</strong>
+problems, or objectives with <strong>sharp features / localized optima</strong>, it biases the model toward
+oversmoothing. Because the prior dominates the fit when data is scarce (early in a run), this
+bias is strongest exactly when you have the fewest points.</p>
+</div>
+</section>
+<section id="the-observation-noise-modeling-vs-numerical-conditioning">
+<h3>The observation noise: modeling vs. numerical conditioning<a class="headerlink" href="#the-observation-noise-modeling-vs-numerical-conditioning" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">_fit_model</span></code> also imposes a <strong>noise floor</strong> and an initial noise level on the GP likelihood
+(historically a <code class="docutils literal notranslate"><span class="pre">GaussianLikelihood</span></code> with a <code class="docutils literal notranslate"><span class="pre">GreaterThan(1e-4)</span></code> constraint and an initial noise
+of <span class="math notranslate nohighlight">\(10^{-3}\)</span>), and wraps fitting in a Cholesky-jitter context.</p>
+<p>It is essential to distinguish two <em>different</em> roles this “noise” plays:</p>
+<ol class="arabic simple">
+<li><p><strong>Observation noise</strong> (<span class="math notranslate nohighlight">\(\sigma^2\)</span>) – a <em>modeling</em> statement: “repeated evaluations of the
+same <span class="math notranslate nohighlight">\(x\)</span> would differ by about this much.”</p></li>
+<li><p><strong>Numerical jitter</strong> – a purely <em>computational</em> device added to the diagonal so the kernel
+matrix stays positive-definite and the Cholesky factorization succeeds.</p></li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p><strong>Assumption 4 – a smoothing (non-interpolating) GP.</strong> Any non-zero <span class="math notranslate nohighlight">\(\sigma^2\)</span> makes the GP a
+<em>smoother</em>, not an interpolant: its posterior mean at an observed point is <strong>not</strong> equal to the
+observed value; it is shrunk. This has two consequences worth understanding:</p>
+<ul class="simple">
+<li><p><strong>Precision near the optimum.</strong> Because <span class="math notranslate nohighlight">\(y\)</span> is standardized, a noise floor of, say, <span class="math notranslate nohighlight">\(10^{-4}\)</span>
+is <span class="math notranslate nohighlight">\(10^{-4}\)</span> in <em>units of the metric’s standard deviation</em>. If your simulation is nearly
+deterministic (e.g. reproducible to <span class="math notranslate nohighlight">\(\sim 10^{-8}\)</span>), a noise floor much larger than that will
+smooth away real differences between good candidates late in a run.</p></li>
+<li><p><strong>It is often compensating for conditioning, not modeling noise.</strong> In BO the acquisition keeps
+proposing points near the current best, so the training inputs cluster. Near-duplicate points
+(and large fitted lengthscales – Assumption 3) make rows of the kernel matrix nearly
+identical, so its condition number explodes and Cholesky fails. Raising <span class="math notranslate nohighlight">\(\sigma^2\)</span> “fixes” this
+by inflating the diagonal – but that is a <strong>regularizer masquerading as a noise model</strong>. The
+more targeted fixes are numerical (Cholesky jitter, which does <em>not</em> smooth the posterior),
+structural (a tighter/upper-bounded lengthscale prior), or geometric (merging near-duplicate
+inputs).</p></li>
+</ul>
+</div>
+</section>
+</section>
+<hr class="docutils" />
+<section id="step-3-the-acquisition-function-qlognoisyexpectedimprovement">
+<span id="step-3-the-acquisition-function----qlognoisyexpectedimprovement"></span><h2>Step 3: The acquisition function – qLogNoisyExpectedImprovement<a class="headerlink" href="#step-3-the-acquisition-function-qlognoisyexpectedimprovement" title="Link to this heading"></a></h2>
+<p>Given the fitted GP, SMAUG proposes the next point by maximizing
+<strong><code class="docutils literal notranslate"><span class="pre">qLogNoisyExpectedImprovement</span></code></strong> (qLogNEI) over <span class="math notranslate nohighlight">\([0,1]^d\)</span> using multi-start optimization
+(<code class="docutils literal notranslate"><span class="pre">optimize_acqf</span></code> with random restarts).</p>
+<section id="the-gp-posterior-is-the-only-thing-the-acquisition-sees">
+<h3>The GP posterior is the only thing the acquisition sees<a class="headerlink" href="#the-gp-posterior-is-the-only-thing-the-acquisition-sees" title="Link to this heading"></a></h3>
+<p>For a candidate <span class="math notranslate nohighlight">\(x\)</span>, the GP posterior is Gaussian with</p>
+<div class="math notranslate nohighlight">
+\[\mu(x) = k_*(x)^\top (K + \sigma^2 I)^{-1} y,
+\qquad
+s^2(x) = k(x,x) - k_*(x)^\top (K + \sigma^2 I)^{-1} k_*(x),\]</div>
+<p>where <span class="math notranslate nohighlight">\(K_{ab} = k(x_a, x_b)\)</span> over the training inputs and <span class="math notranslate nohighlight">\(k_*(x)\)</span> is the vector of kernel
+values between <span class="math notranslate nohighlight">\(x\)</span> and each training point. <strong>Every dependence on the kernel and lengthscales
+enters here</strong>, through <span class="math notranslate nohighlight">\(k_*(x)\)</span> and <span class="math notranslate nohighlight">\(K\)</span>. The acquisition function itself contains no
+lengthscale – it is a functional of <span class="math notranslate nohighlight">\(\mu(x)\)</span> and <span class="math notranslate nohighlight">\(s(x)\)</span>.</p>
+<p>The mechanism, in one sentence: <strong>the lengthscale sets the distance over which the model stays
+confident</strong> (<span class="math notranslate nohighlight">\(s(x)\)</span> small), and hence the distance over which it becomes uncertain (<span class="math notranslate nohighlight">\(s(x)\)</span>
+large).</p>
+</section>
+<section id="what-qlognei-computes">
+<h3>What qLogNEI computes<a class="headerlink" href="#what-qlognei-computes" title="Link to this heading"></a></h3>
+<p>Expected Improvement rewards a candidate for the improvement it is expected to make over the
+current best. The <strong>noisy</strong> variant does not use a fixed “best value”; it treats the incumbent
+as uncertain and marginalizes over the posterior at the observed points:</p>
+<div class="math notranslate nohighlight">
+\[\text{qNEI}(x) = \mathbb{E}\!\left[\max\!\big(0,\; f(x) - f^\star\big)\right],\]</div>
+<p>where both <span class="math notranslate nohighlight">\(f(x)\)</span> and the incumbent <span class="math notranslate nohighlight">\(f^\star\)</span> are drawn from the <em>same</em> GP posterior sample.
+BoTorch estimates this by Monte Carlo. Using the reparameterization, a posterior sample at <span class="math notranslate nohighlight">\(x\)</span>
+is</p>
+<div class="math notranslate nohighlight">
+\[\tilde f(x) = \mu(x) + s(x)\,\xi, \qquad \xi \sim \mathcal{N}(0,1),\]</div>
+<p>(drawn jointly, and correlated, with samples at the baseline points). The <code class="docutils literal notranslate"><span class="pre">qLog</span></code> variant
+replaces the hard <span class="math notranslate nohighlight">\(\max(0,\cdot)\)</span> and the batch <span class="math notranslate nohighlight">\(\max\)</span> with smooth softplus/logsumexp surrogates
+for numerical stability, but estimates the same quantity.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p><strong>Assumption 5 – a posterior-based (noisy) incumbent.</strong> qLogNEI’s baseline <span class="math notranslate nohighlight">\(f^\star\)</span> is a
+posterior quantity, <strong>not</strong> <span class="math notranslate nohighlight">\(\max_j y_j\)</span>. This is the <em>right</em> choice given Assumption 4: since
+the GP smooths the data, the posterior mean at your best observed point is not the observed
+value, so a fixed incumbent drawn from raw observations would be <strong>inconsistent with the model</strong>.
+This is also why the acquisition choice and the noise model are <em>coupled</em>: pairing plain
+Expected Improvement (which needs a fixed <span class="math notranslate nohighlight">\(f^\star = \max_j y_j\)</span>) with a smoothing GP would be an
+inconsistent combination.</p>
+</div>
+</section>
+<section id="how-lengthscale-mechanistically-shapes-exploration-vs-exploitation">
+<h3>How lengthscale mechanistically shapes exploration vs. exploitation<a class="headerlink" href="#how-lengthscale-mechanistically-shapes-exploration-vs-exploitation" title="Link to this heading"></a></h3>
+<p>Read the sample <span class="math notranslate nohighlight">\(\tilde f(x) = \mu(x) + s(x)\xi\)</span> through the improvement <span class="math notranslate nohighlight">\(\max(0, \tilde f(x) -
+\tilde f^\star)\)</span>:</p>
+<ul class="simple">
+<li><p>The <strong><span class="math notranslate nohighlight">\(\mu(x)\)</span> term drives exploitation</strong> – candidates near high-mean (known-good) regions
+score well.</p></li>
+<li><p>The <strong><span class="math notranslate nohighlight">\(s(x)\)</span> term drives exploration</strong> – even where <span class="math notranslate nohighlight">\(\mu(x)\)</span> is mediocre, large <span class="math notranslate nohighlight">\(s(x)\)</span> lets
+the upper tail of <span class="math notranslate nohighlight">\(\tilde f(x)\)</span> exceed the incumbent, and <span class="math notranslate nohighlight">\(\max(0,\cdot)\)</span> keeps only those
+favorable excursions. The exploration bonus scales with <span class="math notranslate nohighlight">\(s(x)\)</span>.</p></li>
+</ul>
+<p>Now vary the lengthscale (Assumptions 2–3 made concrete):</p>
+<p><strong>Large <span class="math notranslate nohighlight">\(\ell\)</span></strong> (the smooth / high-<span class="math notranslate nohighlight">\(d\)</span>-default regime):</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(s(x)\)</span> stays small over wide regions -&gt; the exploration term is muted -&gt; EI is dominated by
+<span class="math notranslate nohighlight">\(\mu(x)\)</span> -&gt; <strong>more exploitation / more local</strong> search, clustering near the incumbent.</p></li>
+<li><p>The acquisition surface is broad and gentle, so <code class="docutils literal notranslate"><span class="pre">optimize_acqf</span></code> has an easy landscape.</p></li>
+<li><p>Exploration, when it happens, is coarse and global (only far from all data).</p></li>
+<li><p>The near-collinear kernel matrix (Assumption 4) makes fitting numerically fragile.</p></li>
+</ul>
+<p><strong>Small <span class="math notranslate nohighlight">\(\ell\)</span></strong> (jagged regime):</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(s(x)\)</span> rises quickly away from any observed point -&gt; the exploration term is large in the gaps
+between samples -&gt; <strong>more exploration</strong>.</p></li>
+<li><p><span class="math notranslate nohighlight">\(\mu(x)\)</span> reverts to the prior fast -&gt; less credit extrapolated from good points.</p></li>
+<li><p>The acquisition surface becomes <strong>spiky and multimodal</strong> (an uncertainty bump between every
+pair of points) -&gt; <code class="docutils literal notranslate"><span class="pre">optimize_acqf</span></code> genuinely needs its multi-restart budget to avoid poor
+local maxima. This is the concrete link between the <em>model</em> and the acquisition <em>solver</em>
+settings.</p></li>
+</ul>
+<p><strong>Anisotropy (ARD).</strong> Because <span class="math notranslate nohighlight">\(\ell\)</span> is a vector, this happens per-dimension: a parameter with
+large <span class="math notranslate nohighlight">\(\ell_i\)</span> contributes little to <span class="math notranslate nohighlight">\(r\)</span>, so the acquisition becomes nearly flat along that axis
+(the optimizer effectively stops exploring that parameter), while parameters with small <span class="math notranslate nohighlight">\(\ell_i\)</span>
+are where the search concentrates. <strong>The fitted lengthscale vector literally decides which
+parameters qLogNEI bothers to explore.</strong></p>
+</section>
+<section id="the-dependency-chain">
+<h3>The dependency chain<a class="headerlink" href="#the-dependency-chain" title="Link to this heading"></a></h3>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lengthscale  ell  (per-dimension)
+      |   enters   k(x,x') = sigma_f^2 * exp(-1/2 * sum_i (x_i - x'_i)^2 / ell_i^2)
+      v
+   k_*(x), K            -- large ell -&gt; K ill-conditioned (Cholesky / noise-floor issue)
+      |
+      v
+   mu(x)  and  s(x)     -- large ell -&gt; s(x) small over wide range
+      |         |          small ell -&gt; s(x) grows fast away from data
+ exploitation  exploration
+      |         |
+      v         v
+  f~(x) = mu(x) + s(x)*xi ,   f~*  (noisy incumbent; also ell- and sigma^2-dependent)
+      |
+      v
+  qLogNEI  =  smoothed  E[ max(0, f~(x) - f~*) ]
+      |
+      v
+  optimize_acqf over [0,1]^d  -- small ell -&gt; spiky, multimodal surface -&gt; needs restarts
+</pre></div>
+</div>
+</section>
+</section>
+<hr class="docutils" />
+<section id="summary-of-assumptions">
+<h2>Summary of assumptions<a class="headerlink" href="#summary-of-assumptions" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>#</p></th>
+<th class="head"><p>Assumption</p></th>
+<th class="head"><p>Where it lives</p></th>
+<th class="head"><p>Why it matters</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>Inputs normalized to <span class="math notranslate nohighlight">\([0,1]^d\)</span>; outputs standardized</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_build_train_data</span></code>, <code class="docutils literal notranslate"><span class="pre">_SpaceCodec</span></code></p></td>
+<td><p>Makes lengthscales comparable across axes and interpretable as fractions of range. SMAUG does not itself set lengthscales.</p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p>ARD kernel: one <strong>learned</strong> lengthscale per parameter</p></td>
+<td><p>BoTorch <code class="docutils literal notranslate"><span class="pre">SingleTaskGP</span></code> default</p></td>
+<td><p>Lets the model weight parameters differently; decides which axes get explored.</p></td>
+</tr>
+<tr class="row-even"><td><p>3</p></td>
+<td><p>Isotropic, <strong>dimension-scaled</strong> log-normal lengthscale prior (median <span class="math notranslate nohighlight">\(\approx 4.11\sqrt d\)</span>)</p></td>
+<td><p>BoTorch default prior</p></td>
+<td><p>Encodes a smoothness bias; helpful in high <span class="math notranslate nohighlight">\(d\)</span>, but can oversmooth low-<span class="math notranslate nohighlight">\(d\)</span> / sharply-featured objectives, especially early.</p></td>
+</tr>
+<tr class="row-odd"><td><p>4</p></td>
+<td><p>Small non-zero noise floor -&gt; <strong>smoothing (non-interpolating) GP</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_fit_model</span></code> likelihood</p></td>
+<td><p>Blunts precision near the optimum; often compensating for conditioning rather than modeling true noise.</p></td>
+</tr>
+<tr class="row-even"><td><p>5</p></td>
+<td><p>qLogNEI with a <strong>posterior-based (noisy) incumbent</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_propose_one</span></code></p></td>
+<td><p>The correct acquisition <em>given</em> a smoothing GP; couples the acquisition choice to the noise model.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<hr class="docutils" />
+<section id="practical-implications">
+<h2>Practical implications<a class="headerlink" href="#practical-implications" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>The optimizer’s explore/exploit balance is now tunable through the lengthscale prior</strong> –
+it still emerges from the kernel, the (learned, prior-regularized) lengthscales, the noise
+model, and the acquisition interacting through the posterior <span class="math notranslate nohighlight">\(\mu(x)\)</span> and <span class="math notranslate nohighlight">\(s(x)\)</span>, but the
+<strong>lengthscale prior</strong> (<code class="docutils literal notranslate"><span class="pre">optimizer.model.lengthscale_prior</span></code>) is the single highest-leverage,
+interpretable lever. See “Tuning the lengthscale prior” below.</p></li>
+<li><p><strong>If runs feel too exploitative / too local</strong>, the culprit is often <em>large fitted lengthscales</em>
+(Assumption 3’s smoothness bias), not the acquisition function. Shorten the prior lengthscale
+(<code class="docutils literal notranslate"><span class="pre">median</span></code>) or hold it more tightly (<code class="docutils literal notranslate"><span class="pre">confidence</span></code>) to inject more exploration.</p></li>
+<li><p><strong>If GP fitting is numerically unstable</strong> (“not p.d.” / Cholesky errors), the root cause is
+usually <em>conditioning from clustered points and large lengthscales</em> (Assumption 4), which is
+better addressed with jitter (<code class="docutils literal notranslate"><span class="pre">optimizer.model.cholesky_jitter</span></code>), near-duplicate merging, or a
+tighter lengthscale prior than by raising the observation-noise floor.</p></li>
+<li><p><strong>If your simulation is effectively deterministic</strong> and you care about resolving small
+differences near the optimum, be aware that the default smoothing GP + noisy-incumbent
+acquisition is a deliberate, coherent pairing – and SMAUG commits to it. To trust exact
+values more, <em>lower</em> the observation <code class="docutils literal notranslate"><span class="pre">noise_floor</span></code> on this same qLogNEI path rather than
+switching acquisition functions; SMAUG does <strong>not</strong> expose an interpolating-GP / plain-EI
+alternative (see “A deliberately reduced design space”).</p></li>
+</ul>
+</section>
+<hr class="docutils" />
+<section id="tuning-the-lengthscale-prior">
+<h2>Tuning the lengthscale prior<a class="headerlink" href="#tuning-the-lengthscale-prior" title="Link to this heading"></a></h2>
+<p>The lengthscale prior is exposed under the run-spec <code class="docutils literal notranslate"><span class="pre">optimizer.model.lengthscale_prior</span></code> block.
+Because inputs are normalized to <span class="math notranslate nohighlight">\([0,1]^d\)</span>, all lengthscales are <strong>fractions of each
+parameter’s range</strong>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">optimizer</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">lengthscale_prior</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">median</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span><span class="w">        </span><span class="c1"># expected de-correlation distance (~30% of the range)</span>
+<span class="w">      </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0</span><span class="w">    </span><span class="c1"># how tightly to hold that belief (higher = tighter)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Friendly form (recommended).</strong> <code class="docutils literal notranslate"><span class="pre">median</span></code> is the lengthscale you <em>expect</em>; <code class="docutils literal notranslate"><span class="pre">confidence</span></code>
+controls how strongly the prior enforces it. Internally, <code class="docutils literal notranslate"><span class="pre">loc</span> <span class="pre">=</span> <span class="pre">ln(median)</span></code> and
+<code class="docutils literal notranslate"><span class="pre">scale</span> <span class="pre">=</span> <span class="pre">sqrt(3)</span> <span class="pre">/</span> <span class="pre">confidence</span></code>. Shorter <code class="docutils literal notranslate"><span class="pre">median</span></code> -&gt; the posterior std <span class="math notranslate nohighlight">\(s(x)\)</span> grows faster
+away from data -&gt; <strong>more exploration</strong>; longer <code class="docutils literal notranslate"><span class="pre">median</span></code> -&gt; smoother posterior -&gt; <strong>more
+exploitation</strong>. Higher <code class="docutils literal notranslate"><span class="pre">confidence</span></code> narrows the prior around <code class="docutils literal notranslate"><span class="pre">median</span></code>.</p></li>
+<li><p><strong>Raw form (advanced).</strong> Set <code class="docutils literal notranslate"><span class="pre">loc</span></code>/<code class="docutils literal notranslate"><span class="pre">scale</span></code> to place the underlying <code class="docutils literal notranslate"><span class="pre">LogNormalPrior</span></code> directly.
+This is mutually exclusive with the friendly form.</p></li>
+<li><p><strong>Default.</strong> Omitting the block (or leaving all fields <code class="docutils literal notranslate"><span class="pre">null</span></code>) attaches <strong>no</strong> override, so
+BoTorch’s dimension-scaled default prior (median <span class="math notranslate nohighlight">\(\approx 4.11\sqrt d\)</span>, Assumption 3) is used
+exactly as before.</p></li>
+</ul>
+<section id="noise-floor-vs-cholesky-jitter-do-not-conflate">
+<h3>Noise floor vs. Cholesky jitter (do not conflate)<a class="headerlink" href="#noise-floor-vs-cholesky-jitter-do-not-conflate" title="Link to this heading"></a></h3>
+<p>Both live under <code class="docutils literal notranslate"><span class="pre">optimizer.model</span></code>, but they are <strong>different kinds of knob</strong>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">noise_floor</span></code> is a <strong>modeling</strong> statement (my objective is noisy to this degree). Raising it
+<em>smooths</em> the posterior and blunts precision near the optimum.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cholesky_jitter</span></code> is a purely <strong>numerical</strong> device that keeps the kernel matrix factorizable.
+It does <strong>not</strong> smooth the posterior or change the model’s beliefs.</p></li>
+</ul>
+<p>The common failure mode is raising the <em>noise floor</em> to fix a <em>conditioning</em> problem (clustered
+points + large lengthscales). Reach for <strong>jitter first</strong> on “not p.d.” errors; touch the noise
+floor only when the objective is genuinely noisy.</p>
+</section>
+</section>
+<hr class="docutils" />
+<section id="the-optimizer-block-what-every-knob-does">
+<h2>The <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> block: what every knob does<a class="headerlink" href="#the-optimizer-block-what-every-knob-does" title="Link to this heading"></a></h2>
+<p>This section is a plain-language reference for <strong>every</strong> parameter exposed under the run-spec
+<code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> block. All are optional; <strong>omitting the block, or any single field, reproduces
+SMAUG’s default behavior exactly</strong> (the defaults below equal the values SMAUG previously
+hardcoded). The block is grouped into three sub-blocks – <code class="docutils literal notranslate"><span class="pre">acquisition</span></code>, <code class="docutils literal notranslate"><span class="pre">model</span></code>, and <code class="docutils literal notranslate"><span class="pre">sobol</span></code> –
+by <em>role</em>, not by how often you’ll touch them.</p>
+<p>A quick orientation on which knobs actually change <em>results</em> versus <em>mechanics</em>:</p>
+<ul class="simple">
+<li><p><strong>Change the search’s behavior (results):</strong> <code class="docutils literal notranslate"><span class="pre">model.lengthscale_prior</span></code> (primary), then
+<code class="docutils literal notranslate"><span class="pre">model.noise_floor</span></code>.</p></li>
+<li><p><strong>Change numerical robustness (not results):</strong> <code class="docutils literal notranslate"><span class="pre">model.cholesky_jitter</span></code>,
+<code class="docutils literal notranslate"><span class="pre">model.cholesky_max_tries</span></code>, <code class="docutils literal notranslate"><span class="pre">model.initial_noise</span></code>.</p></li>
+<li><p><strong>Change the acquisition solver’s thoroughness/cost (weakly affects results):</strong>
+<code class="docutils literal notranslate"><span class="pre">acquisition.*</span></code>.</p></li>
+<li><p><strong>Change reproducibility of the initial design:</strong> <code class="docutils literal notranslate"><span class="pre">sobol.*</span></code>.</p></li>
+</ul>
+<section id="optimizer-acquisition-how-hard-smaug-searches-the-acquisition-surface">
+<span id="optimizeracquisition----how-hard-smaug-searches-the-acquisition-surface"></span><h3><code class="docutils literal notranslate"><span class="pre">optimizer.acquisition</span></code> – how hard SMAUG searches the acquisition surface<a class="headerlink" href="#optimizer-acquisition-how-hard-smaug-searches-the-acquisition-surface" title="Link to this heading"></a></h3>
+<p>Every tick, SMAUG picks the next point by <em>maximizing</em> the acquisition function over
+<span class="math notranslate nohighlight">\([0,1]^d\)</span>. That maximization is itself a small optimization problem solved by BoTorch’s
+<code class="docutils literal notranslate"><span class="pre">optimize_acqf</span></code> (a multi-start L-BFGS-B). These knobs control how thoroughly and how expensively
+that inner search runs. <strong>They do not change the model or the objective</strong>; they change how
+reliably SMAUG finds the true maximum of the acquisition surface. Spend more here when the
+acquisition surface is spiky/multimodal (which happens with short lengthscales – see the
+dependency chain above); the defaults are already generous.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>What it does (intuitively)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">num_restarts</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">20</span></code></p></td>
+<td><p>How many independent starting points the acquisition optimizer launches. More restarts = less chance of settling on a poor <em>local</em> maximum of a bumpy acquisition surface, at linear cost. Raise it if proposals seem stuck; lower it to speed up each tick.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">raw_samples</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">512</span></code></p></td>
+<td><p>Size of the cheap random pre-scan used to <em>pick</em> those starting points. <code class="docutils literal notranslate"><span class="pre">optimize_acqf</span></code> evaluates the acquisition at <code class="docutils literal notranslate"><span class="pre">raw_samples</span></code> random points and seeds the <code class="docutils literal notranslate"><span class="pre">num_restarts</span></code> gradient runs from the best ones. More raw samples = better-informed starts (helps in higher <span class="math notranslate nohighlight">\(d\)</span>), cheaply.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">batch_limit</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5</span></code></p></td>
+<td><p>How many of the restarts are optimized together in one vectorized batch. Purely a <strong>memory/throughput</strong> dial – it does not change the answer, only how the work is chunked. Lower it if you hit memory pressure with many restarts.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">maxiter</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">250</span></code></p></td>
+<td><p>Max L-BFGS-B iterations per restart. The cap on how long each individual start is allowed to refine before giving up. Rarely binding; raise only if the optimizer reports it is stopping on iteration count rather than convergence.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mc_samples</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+<td><p>Number of Monte-Carlo samples used to <em>estimate</em> the (noisy) expected improvement. More samples = a smoother, lower-variance acquisition estimate (steadier proposals) at higher cost. <code class="docutils literal notranslate"><span class="pre">null</span></code> keeps BoTorch’s implicit default; <strong>if you set it, use a power of two</strong> (it seeds a quasi-Monte-Carlo sampler).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prune_baseline</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>qLogNEI compares candidates against the set of already-observed (“baseline”) points. Pruning drops baseline points that provably can’t be the incumbent, which <strong>speeds up</strong> and stabilizes the acquisition without changing its meaning. Leave on.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cache_root</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>A numerical caching optimization inside qLogNEI (it caches a Cholesky root across evaluations). Speeds up the many acquisition evaluations per tick. Turn off only to work around a rare numerical edge case.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Batch behavior (<code class="docutils literal notranslate"><span class="pre">q</span></code>) is <strong>not</strong> exposed: SMAUG always proposes one point per acquisition solve
+(<code class="docutils literal notranslate"><span class="pre">q</span> <span class="pre">=</span> <span class="pre">1</span></code>) and emulates a batch by appending the pending proposals to the model between solves.
+This keeps the pending-aware bookkeeping simple and coherent.</p>
+</div>
+</section>
+<section id="optimizer-model-what-the-gp-believes">
+<span id="optimizermodel----what-the-gp-believes"></span><h3><code class="docutils literal notranslate"><span class="pre">optimizer.model</span></code> – what the GP believes<a class="headerlink" href="#optimizer-model-what-the-gp-believes" title="Link to this heading"></a></h3>
+<p>These shape the surrogate itself, so they <em>do</em> change which points get proposed. The
+<code class="docutils literal notranslate"><span class="pre">lengthscale_prior</span></code> (documented above) is the primary explore/exploit lever; the remaining knobs
+split cleanly into a <strong>modeling</strong> knob (<code class="docutils literal notranslate"><span class="pre">noise_floor</span></code>) and <strong>numerical</strong> knobs
+(<code class="docutils literal notranslate"><span class="pre">initial_noise</span></code>, <code class="docutils literal notranslate"><span class="pre">cholesky_jitter</span></code>, <code class="docutils literal notranslate"><span class="pre">cholesky_max_tries</span></code>).</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>What it does (intuitively)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lengthscale_prior</span></code></p></td>
+<td><p><em>(unset)</em></p></td>
+<td><p><strong>Primary explore/exploit control.</strong> The prior belief about how far, as a fraction of each parameter’s range, the objective stays correlated. Shorter <code class="docutils literal notranslate"><span class="pre">median</span></code> -&gt; the model becomes uncertain faster away from data -&gt; <strong>more exploration</strong>; longer -&gt; smoother, <strong>more exploitation</strong>. See “Tuning the lengthscale prior” above for the friendly (<code class="docutils literal notranslate"><span class="pre">median</span></code>/<code class="docutils literal notranslate"><span class="pre">confidence</span></code>) vs. raw (<code class="docutils literal notranslate"><span class="pre">loc</span></code>/<code class="docutils literal notranslate"><span class="pre">scale</span></code>) forms.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">noise_floor</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1.0e-4</span></code></p></td>
+<td><p><strong>Modeling knob.</strong> The minimum observation noise the GP is allowed to assume, <em>in units of the standardized metric</em>. Higher = the GP trusts individual measurements less and <strong>smooths</strong> the posterior (blunting resolution between near-tied candidates near the optimum). Raise it only when your objective is <em>genuinely</em> noisy; if you’re fighting Cholesky errors, use <code class="docutils literal notranslate"><span class="pre">cholesky_jitter</span></code> instead (see the box above).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">initial_noise</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1.0e-3</span></code></p></td>
+<td><p>The starting value for the noise variance before fitting optimizes it. A <strong>numerical</strong> convenience – a good warm start for the MAP fit. It does not constrain the final value (that’s <code class="docutils literal notranslate"><span class="pre">noise_floor</span></code>); rarely needs changing.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cholesky_jitter</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1.0e-4</span></code></p></td>
+<td><p><strong>Numerical knob only.</strong> A tiny value added to the kernel matrix diagonal so its Cholesky factorization succeeds when points cluster. It does <strong>not</strong> smooth the posterior or change beliefs. <strong>Reach for this first on “not p.d.” / Cholesky errors.</strong></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cholesky_max_tries</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">8</span></code></p></td>
+<td><p>How many times to retry the Cholesky factorization (progressively increasing jitter) before giving up. A robustness dial for pathological, highly-clustered data; raise it if fits intermittently fail even with jitter.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="optimizer-sobol-the-initial-space-filling-design">
+<span id="optimizersobol----the-initial-space-filling-design"></span><h3><code class="docutils literal notranslate"><span class="pre">optimizer.sobol</span></code> – the initial space-filling design<a class="headerlink" href="#optimizer-sobol-the-initial-space-filling-design" title="Link to this heading"></a></h3>
+<p>Before any GP exists, SMAUG seeds the run with a <strong>Sobol</strong> quasi-random design that spreads the
+first <code class="docutils literal notranslate"><span class="pre">init_batch_size</span></code> points evenly across the space. These knobs control that initial design
+only; they have no effect once the GP takes over.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>What it does (intuitively)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">scramble</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Whether to randomly scramble the Sobol sequence. Scrambling preserves the even space-filling property while removing the fixed, structured pattern of the raw sequence (and gives better coverage for most <span class="math notranslate nohighlight">\(d\)</span>). Leave on unless you specifically want the deterministic, unscrambled sequence.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+<td><p>The RNG seed for the (scrambled) Sobol design. <code class="docutils literal notranslate"><span class="pre">null</span></code> = non-deterministic: each run’s initial design differs. <strong>Set an integer for reproducibility</strong> – e.g. to compare optimizer settings on the <em>same</em> starting points, or to reproduce a run exactly.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<hr class="docutils" />
+<section id="a-deliberately-reduced-design-space">
+<h2>A deliberately reduced design space<a class="headerlink" href="#a-deliberately-reduced-design-space" title="Link to this heading"></a></h2>
+<p>SMAUG intentionally exposes <strong>one coherent BO pipeline</strong>, not a menu of interchangeable parts.
+The kernel is fixed at RBF (<code class="docutils literal notranslate"><span class="pre">SingleTaskGP</span></code> default) and the acquisition is fixed at
+<code class="docutils literal notranslate"><span class="pre">qLogNoisyExpectedImprovement</span></code>. There is <strong>no</strong> kernel selector and <strong>no</strong> acquisition selector.
+The rationale: the pipeline’s parts are coupled (qLogNEI’s noisy incumbent is correct <em>given</em> a
+smoothing GP), the lengthscale prior is the higher-leverage lever, and keeping the acquisition
+fixed keeps resume unambiguous (a run’s trial history is a clean record of one policy). The
+tunables are therefore the lengthscale prior, the noise floor, the Cholesky numerics, the Sobol
+design, and the acquisition-optimizer numerics – not the acquisition or kernel <em>type</em>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>These behaviors are now user-configurable via the run-spec <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> block
+(<code class="docutils literal notranslate"><span class="pre">OptimizerConfig</span></code>); omitting the block reproduces the BoTorch/GPyTorch defaults SMAUG
+previously inherited. This page documents both the defaults and how the exposed knobs change
+behavior mechanistically.</p>
+</div>
+</section>
+<section id="evaluating-bo-health">
+<h2>Evaluating BO health<a class="headerlink" href="#evaluating-bo-health" title="Link to this heading"></a></h2>
+<p>Being able to <em>change</em> the optimizer’s behavior (via <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code>) is only half
+the story; you also need to know <strong>whether the optimizer is behaving well</strong> and
+<strong>which knob to turn</strong> when it is not. SMAUG persists per-tick BO diagnostics to
+<code class="docutils literal notranslate"><span class="pre">bo_diagnostics.json</span></code> and exposes an analysis command (<code class="docutils literal notranslate"><span class="pre">smaug</span> <span class="pre">diagnose</span></code>) and a
+<code class="docutils literal notranslate"><span class="pre">smaug-bo-health</span></code> skill that map each health signal to a specific knob on this
+page.</p>
+<p>See <strong><a class="reference internal" href="surrogate_model_diagnostics.html"><span class="std std-doc">Evaluating BO health</span></a></strong> for the full
+treatment: the persisted diagnostics schema, the closed-form expected-distance
+yardstick for lengthscales, and diagnostics A-G (lengthscale scale, ARD
+anisotropy, posterior-uncertainty collapse, conditioning, noise floor,
+failure-region feedback, acquisition-optimizer effort) — each tied back to the
+mechanisms documented above.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="agents/async_simoptagent.html" class="btn btn-neutral float-left" title="AsyncSimOptAgent" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="surrogate_model_diagnostics.html" class="btn btn-neutral float-right" title="Evaluating BO health" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

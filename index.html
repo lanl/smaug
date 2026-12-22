@@ -1,0 +1,328 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMAUG Documentation &mdash; SMAUG 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Overview" href="overview.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="#" class="icon icon-home">
+            SMAUG
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="toolpack.html">Toolpack Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup_failure_handling.html">Setup Failure Handling</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model_diagnostics.html">Evaluating BO health</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Software Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="#">SMAUG</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="#" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">SMAUG Documentation</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/index.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="smaug-documentation">
+<h1>SMAUG Documentation<a class="headerlink" href="#smaug-documentation" title="Link to this heading"></a></h1>
+<p><strong>SMAUG</strong> – <em>Simulation Management and Automation Using Generators</em> – is a framework
+for automating computational simulation workflows on HPC systems using asynchronous
+agents.</p>
+<p>SMAUG manages the complete lifecycle of expensive simulations:</p>
+<ul class="simple">
+<li><p><strong>Setup</strong> – generate parameterized input decks / configuration files.</p></li>
+<li><p><strong>Submit</strong> – submit jobs to SLURM schedulers on HPC clusters.</p></li>
+<li><p><strong>Monitor</strong> – track job status asynchronously, without blocking.</p></li>
+<li><p><strong>Post-process</strong> – extract scalar metrics from simulation outputs.</p></li>
+<li><p><strong>Optimize</strong> – perform Bayesian optimization over simulation parameter spaces.</p></li>
+</ul>
+<p>It is designed for computational scientists and HPC workflow developers running
+parameter studies, design optimization, or uncertainty-quantification campaigns
+where individual simulations may take hours to days to complete.</p>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="overview.html#what-smaug-is">What SMAUG is</a></li>
+<li class="toctree-l2"><a class="reference internal" href="overview.html#primary-users">Primary users</a></li>
+<li class="toctree-l2"><a class="reference internal" href="overview.html#design-goals">Design goals</a></li>
+<li class="toctree-l2"><a class="reference internal" href="overview.html#core-agents">Core agents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="overview.html#how-the-pieces-fit-together">How the pieces fit together</a></li>
+<li class="toctree-l2"><a class="reference internal" href="overview.html#a-note-on-the-removed-llm-interface">A note on the (removed) LLM interface</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#install-with-uv-recommended">Install with uv (recommended)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#install-with-pip">Install with pip</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#verifying-the-installation">Verifying the installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#building-the-documentation">Building the documentation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#common-issues">Common issues</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#define-your-tools-in-a-toolpack">1. Define your tools in a toolpack</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#describe-the-optimization-in-a-run-spec">2. Describe the optimization in a run-spec</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#submit-the-run-foreground">3. Submit the run (foreground)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#monitor-progress">4. Monitor progress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#stop-or-export-results">5. Stop or export results</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#programmatic-alternative">Programmatic alternative</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-Line Interface</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#submit"><code class="docutils literal notranslate"><span class="pre">submit</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#submit-backend"><code class="docutils literal notranslate"><span class="pre">submit-backend</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#resume"><code class="docutils literal notranslate"><span class="pre">resume</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#resume-backend"><code class="docutils literal notranslate"><span class="pre">resume-backend</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#logs"><code class="docutils literal notranslate"><span class="pre">logs</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#stop"><code class="docutils literal notranslate"><span class="pre">stop</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#export-csv"><code class="docutils literal notranslate"><span class="pre">export-csv</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#diagnose"><code class="docutils literal notranslate"><span class="pre">diagnose</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tool_interface.html">Tool Interface</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="tool_interface.html#the-standard-argument-contract">The standard argument contract</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tool_interface.html#parameters-fixed-vs-optimized">Parameters: fixed vs. optimized</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tool_interface.html#minimal-example">Minimal example</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tool_interface.html#the-sim-output-file-two-roles">The <code class="docutils literal notranslate"><span class="pre">sim_output_file</span></code> two roles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tool_interface.html#validation">Validation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tool_interface.html#tools-in-a-separate-python-environment">Tools in a separate Python environment</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="toolpack.html">Toolpack Configuration</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="toolpack.html#schema">Schema</a></li>
+<li class="toctree-l2"><a class="reference internal" href="toolpack.html#field-reference">Field reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="toolpack.html#tool-references">Tool references</a></li>
+<li class="toctree-l2"><a class="reference internal" href="toolpack.html#loading-a-toolpack-programmatically">Loading a toolpack programmatically</a></li>
+<li class="toctree-l2"><a class="reference internal" href="toolpack.html#deprecated-slurm-orchestrator">Deprecated: <code class="docutils literal notranslate"><span class="pre">slurm_orchestrator</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="bridge.html">Running Tools in a Separate Python Environment</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#how-it-works">How it works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#assumptions">Assumptions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#step-1-write-your-tool-functions">Step 1: Write your tool functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#step-2-install-the-bridge">Step 2: Install the bridge</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#step-3-configure-the-toolpack-and-run-spec">Step 3: Configure the toolpack and run-spec</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#step-4-check-that-smaug-can-see-your-tools">Step 4: Check that SMAUG can see your tools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#debugging-inside-the-secondary-venv">Debugging inside the secondary venv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#troubleshooting">Troubleshooting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bridge.html#limitations">Limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples.html#toy-branin-toy-cli">Toy Branin: <code class="docutils literal notranslate"><span class="pre">toy_cli</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples.html#after-a-run">After a run</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="resume.html">Resuming Runs</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="resume.html#basic-resume">Basic resume</a></li>
+<li class="toctree-l2"><a class="reference internal" href="resume.html#resuming-with-parameter-space-changes">Resuming with parameter-space changes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="resume.html#resuming-on-the-slurm-backend">Resuming on the SLURM backend</a></li>
+<li class="toctree-l2"><a class="reference internal" href="resume.html#run-directory-artifacts">Run-directory artifacts</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="setup_failure_handling.html">Setup Failure Handling</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="setup_failure_handling.html#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="setup_failure_handling.html#the-problem">The problem</a></li>
+<li class="toctree-l2"><a class="reference internal" href="setup_failure_handling.html#how-smaug-handles-it">How SMAUG handles it</a></li>
+<li class="toctree-l2"><a class="reference internal" href="setup_failure_handling.html#benefits">Benefits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="setup_failure_handling.html#example-registry-entry">Example registry entry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="setup_failure_handling.html#querying-failures-programmatically">Querying failures programmatically</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Agents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simagent.html">AsyncSimAgent</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#why-asynchronous">Why asynchronous?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#construction">Construction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#key-concepts">Key concepts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#public-api">Public API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#data-model">Data model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#minimal-programmatic-example">Minimal programmatic example</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simagent.html#best-practices">Best practices</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="agents/async_simoptagent.html">AsyncSimOptAgent</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#what-problem-it-solves">What problem it solves</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#key-concepts">Key concepts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#runtime-dependencies">Runtime dependencies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#starting-a-run">Starting a run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#public-api">Public API</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#how-orchestration-works">How orchestration works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#metric-extraction-contract">Metric-extraction contract</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#where-to-extend">Where to extend</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents/async_simoptagent.html#troubleshooting">Troubleshooting</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model.html">The Surrogate Model: How SMAUG’s Bayesian Optimization Works</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#the-optimization-loop-at-a-glance">The optimization loop, at a glance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#step-1-the-search-space-inputs-are-normalized-outputs-are-standardized">Step 1: The search space – inputs are normalized, outputs are standardized</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#step-2-the-gaussian-process-surrogate">Step 2: The Gaussian Process surrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#step-3-the-acquisition-function-qlognoisyexpectedimprovement">Step 3: The acquisition function – qLogNoisyExpectedImprovement</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#summary-of-assumptions">Summary of assumptions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#practical-implications">Practical implications</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#tuning-the-lengthscale-prior">Tuning the lengthscale prior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#the-optimizer-block-what-every-knob-does">The <code class="docutils literal notranslate"><span class="pre">optimizer:</span></code> block: what every knob does</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#a-deliberately-reduced-design-space">A deliberately reduced design space</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model.html#evaluating-bo-health">Evaluating BO health</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="surrogate_model_diagnostics.html">Evaluating BO health</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model_diagnostics.html#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model_diagnostics.html#what-is-persisted-and-why">What is persisted, and why</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model_diagnostics.html#the-diagnostics-run-spec-block">The <code class="docutils literal notranslate"><span class="pre">diagnostics:</span></code> run-spec block</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model_diagnostics.html#the-expected-distance-baseline-lengthscale-yardstick">The expected-distance baseline (lengthscale yardstick)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model_diagnostics.html#the-diagnostics-a-g">The diagnostics (A-G)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_model_diagnostics.html#using-it">Using it</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Software Architecture</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#module-organization">Module organization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#core-modules">Core modules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#key-design-patterns">Key design patterns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#optimization-data-flow">Optimization data flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#entry-points">Entry points</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#dependencies">Dependencies</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tools.html">Simulation Tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="api.html#agents">Agents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api.html#module-smaug.toolpack">Toolpack</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api.html#orchestrator">Orchestrator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api.html#module-smaug.reporting.csv_export">Reporting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api.html#module-smaug.cli">Command-Line Interface</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+</div>
+<section id="indices-and-tables">
+<h2>Indices and tables<a class="headerlink" href="#indices-and-tables" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="genindex.html"><span class="std std-ref">Index</span></a></p></li>
+<li><p><a class="reference internal" href="py-modindex.html"><span class="std std-ref">Module Index</span></a></p></li>
+<li><p><a class="reference internal" href="search.html"><span class="std std-ref">Search Page</span></a></p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="overview.html" class="btn btn-neutral float-right" title="Overview" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kyle Hickmann.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
